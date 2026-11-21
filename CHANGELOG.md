@@ -30,7 +30,11 @@
 - **打包与 CI**：新增 `win`（NSIS 安装包 + portable，x64/arm64）配置、`.ico` 图标与 `make:ico` 脚本、
   `release-client-windows.yml` 发布工作流，client-ci 增加 `windows-latest` 质量门禁；
   `verify-release` 同时支持 `latest-mac.yml` 与 `latest.yml`。
-- macOS 行为保持逐字节不变，重构后 304 个测试全部通过。
+- **安全增强**：高风险命令检测覆盖 PowerShell（执行策略绕过、IEX 下载执行、格式化、服务/计划任务/
+  注册表自启动、强制递归删除等），临时目录豁免识别 Windows 的 TEMP/TMP。
+- **本地交叉构建验证**：在 macOS 上经 electron-builder 实际产出 Windows PE32 安装包与 portable
+  （NSIS `.exe`）及 `latest.yml`，并确认包内已含平台适配器与 jimp、未混入 mac 专属 vision-ocr。
+- macOS 行为保持逐字节不变，重构后 307 个测试全部通过。
 
 ### 变更（Changed）
 
