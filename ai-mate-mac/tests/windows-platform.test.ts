@@ -49,6 +49,10 @@ describe('Windows OCR PowerShell 脚本生成', () => {
     expect(script).toContain('Windows.Data.Pdf.PdfDocument')
     expect(script).toContain('ConvertTo-Json')
     expect(script).toContain('pages')
+    // PDF 渲染为 IAsyncAction，需专用等待并在解码前回流到起点。
+    expect(script).toContain('Await-Action')
+    expect(script).toContain('RenderToStreamAsync')
+    expect(script).toContain('Seek(0)')
   })
 
   it('单引号路径被正确转义，避免破坏 PowerShell 字符串', () => {
