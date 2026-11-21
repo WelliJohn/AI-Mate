@@ -73,6 +73,13 @@ function createWindow(): void {
     mainWindow.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
         try {
+          // 可选：截图前自动打开模型服务设置弹层（仅截图模式）。
+          if (process.env.SHOT_OPEN_PROVIDERS === '1') {
+            await mainWindow!.webContents.executeJavaScript(
+              'document.querySelector(\'.provider-status-link\')?.click()',
+            )
+            await new Promise((resolve) => setTimeout(resolve, 1200))
+          }
           const target = process.env.SHOT_OUT || path.join(app.getPath('temp'), 'aimate-onboarding.png')
           const image = await mainWindow!.webContents.capturePage()
           await fs.promises.writeFile(target, image.toPNG())
