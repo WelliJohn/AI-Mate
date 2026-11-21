@@ -20,8 +20,10 @@ permissions:
   contents: write
 
 # 同一 tag 重复触发时串行，避免不同 run 之间也产生发布竞态。
+# 关键：mac 与 Windows 两个发布工作流共用【同一个 group】，使跨工作流的发布也串行，
+# 杜绝两边 electron-builder 并发创建/覆盖同一个 GitHub Release 导致 release 丢失。
 concurrency:
-  group: release-mac-${{ github.ref }}
+  group: release-client-${{ github.ref }}
   cancel-in-progress: false
 
 defaults:
