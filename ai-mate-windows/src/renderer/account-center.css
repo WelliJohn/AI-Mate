@@ -1,0 +1,115 @@
+.provider-status { color: var(--text); transition: border-color .18s ease, background .18s ease, box-shadow .18s ease; }
+.provider-status:hover, .provider-status.is-open { background: #faf8ff; }
+.account-logout-button:hover { color: #c44d5b; background: #fff0f1; }
+.provider-status > .account-chevron { width: 24px; height: 24px; padding: 5px; border-radius: 7px; color: #8a7e9c; background: #f3f0f9; transition: color .18s ease, background .18s ease, transform .18s ease; }
+.provider-status:hover > .account-chevron, .provider-status.is-open > .account-chevron { color: #6752c5; background: #ebe5fa; }
+.provider-status .account-chevron.open { transform: rotate(180deg); }
+.account-center-standalone-trigger { min-height: 40px; }
+.account-center-panel {
+  position: fixed; z-index: 900; display: flex; flex-direction: column; overflow: hidden;
+  color: var(--text); background: rgba(255, 255, 255, .98); border: 1px solid #e4ddec; border-radius: 18px;
+  box-shadow: 0 24px 70px rgba(39, 31, 78, .20), 0 4px 16px rgba(39, 31, 78, .07);
+  font-size: 12px; animation: account-popover-in .16s ease-out;
+}
+.account-center-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 19px 20px 15px; background: linear-gradient(180deg, #fcfbff, #fff); }
+.account-profile { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.account-profile > div { min-width: 0; }
+.account-profile strong, .account-profile span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-profile strong { font-size: 15px; line-height: 21px; }
+.account-profile div > span { margin-top: 3px; color: #8a8497; font-size: 11px; }
+.account-avatar { position: relative; flex: 0 0 40px; width: 40px; height: 40px; display: grid; place-items: center; overflow: hidden; border-radius: 12px; color: #6655d8; background: linear-gradient(145deg, #eeeaff, #ded7ff); font-size: 17px; font-weight: 700; }
+.account-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.account-header-actions { display: flex; gap: 2px; }
+.account-credit-summary { display: grid; grid-template-columns: 1fr 1fr 1.5fr; margin: 0 20px 16px; overflow: hidden; border: 1px solid #e9e3f2; border-radius: 13px; background: #faf9fc; }
+.account-credit-summary > div { min-width: 0; padding: 13px 12px; border-right: 1px solid #ece7f3; }
+.account-credit-summary > div:first-child { background: linear-gradient(145deg, #f3efff, #faf8ff); }
+.account-credit-summary > div:last-child { border: 0; }
+.account-credit-summary span, .account-credit-summary strong { display: block; }
+.account-credit-summary span { margin-bottom: 6px; color: #817a90; font-size: 10px; }
+.account-credit-summary strong { color: #4f3fc0; font-size: 18px; line-height: 23px; font-variant-numeric: tabular-nums; }
+.account-credit-summary > div:first-child strong { font-size: 23px; letter-spacing: -.5px; }
+.account-credit-summary strong.small, .account-credit-summary strong.muted { color: #9995a8; font-size: 12px; }
+.account-next-expiry strong { font-size: 13px; }
+.account-next-expiry small { display: block; overflow: hidden; margin-top: 3px; color: #91899e; font-size: 9px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.account-model-hint { display: flex; align-items: flex-start; gap: 7px; margin: 0 18px 12px; padding: 9px 10px; border-radius: 8px; color: #94611e; background: #fff8e9; line-height: 1.6; }
+.account-model-hint svg { flex-shrink: 0; margin-top: 2px; }
+.account-center-tabs { flex-shrink: 0; display: grid; grid-template-columns: repeat(3, 1fr); padding: 0 20px; border-bottom: 1px solid var(--line); }
+.account-center-tabs button { position: relative; height: 42px; color: #80798e; background: transparent; font-size: 12px; transition: color .15s ease, background .15s ease; }
+.account-center-tabs button:hover { color: #5e4ed3; background: linear-gradient(180deg, transparent, #faf8ff); }
+.account-center-tabs button.active { color: #5e4ed3; font-weight: 600; }
+.account-center-tabs button.active::after { content: ''; position: absolute; left: 25%; right: 25%; bottom: -1px; height: 2px; border-radius: 2px; background: var(--primary); }
+.account-tab-dot { position: absolute; top: 8px; right: calc(50% - 18px); width: 5px; height: 5px; border-radius: 50%; background: #e69535; }
+.account-center-body { flex: 1; min-height: 180px; overflow-x: hidden; overflow-y: auto; padding: 17px 20px 20px; }
+.account-center-state { min-height: 210px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #8c899a; text-align: center; }
+.account-center-state p { max-width: 330px; margin: 0; line-height: 1.7; }
+.account-center-state.error { color: #b34d59; }
+.account-center-state.compact { min-height: 130px; }
+.account-tab-content { display: flex; flex-direction: column; gap: 15px; }
+.account-section, .account-product-card, .account-order-card { padding: 15px; border: 1px solid #ebe6f0; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgba(48, 38, 74, .025); }
+.account-section h3, .account-section-heading h3, .purchase-confirmation h3 { margin: 0 0 11px; font-size: 13px; }
+.account-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.account-section-heading h3 { margin-bottom: 4px; font-size: 14px; }
+.account-section-heading p { margin: 0; color: #8a8798; font-size: 10px; line-height: 1.6; }
+.account-details { display: grid; gap: 11px; margin: 0; line-height: 1.55; }
+.account-details > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: start; gap: 10px; }
+.account-details dt { display: flex; align-items: center; gap: 6px; color: #8c8999; }
+.account-details dd { margin: 0; color: #4d495b; text-align: right; overflow-wrap: anywhere; }
+.account-credit-totals { display: flex; gap: 20px; margin-bottom: 12px; color: #8c8999; font-size: 10px; }
+.account-credit-totals strong { margin-left: 5px; color: #514d60; }
+.account-expiry-card { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; color: #846024; background: #fff8e9; }
+.account-expiry-card strong, .account-expiry-card span { display: block; }
+.account-expiry-card strong { font-size: 10px; line-height: 1.6; }
+.account-expiry-card span { margin-top: 3px; color: #a28b62; font-size: 9px; }
+.account-empty-note { margin: 0; color: #9995a5; font-size: 10px; }
+.account-inline-message { display: flex; align-items: flex-start; gap: 7px; padding: 9px 10px; border-radius: 8px; line-height: 1.6; }
+.account-inline-message svg { flex-shrink: 0; margin-top: 2px; }
+.account-inline-message span { flex: 1; }
+.account-inline-message.error { color: #a44651; background: #fff3f4; }
+.account-inline-message.success { color: #28745b; background: #effaf5; }
+.account-inline-message button { padding: 0; color: inherit; background: transparent; text-decoration: underline; }
+.product-list, .order-list { display: flex; flex-direction: column; gap: 11px; }
+.account-product-card > p { margin: 10px 0; color: #7d798b; font-size: 10px; line-height: 1.65; }
+.product-card-title { display: flex; align-items: center; gap: 9px; }
+.product-card-title > div { flex: 1; min-width: 0; }
+.product-card-title h4, .order-card-heading h4 { margin: 0; font-size: 12px; }
+.product-card-title small { display: block; margin-top: 3px; color: #aaa6b4; font-size: 8px; }
+.product-card-title > strong { color: #5c4bcc; font-size: 16px; }
+.product-icon { width: 33px; height: 33px; display: grid; place-items: center; border-radius: 9px; color: #6b5ada; background: #f0edff; }
+.product-meta { display: flex; gap: 18px; margin: 12px 0; color: #686477; font-size: 10px; }
+.product-meta span { display: flex; align-items: center; gap: 5px; }
+.account-product-card > .primary-button { width: 100%; min-height: 32px; font-size: 11px; }
+.purchase-confirmation { padding: 13px; border: 1px solid #dcd5ff; border-radius: 10px; background: #f8f6ff; }
+.purchase-confirmation dl { display: grid; gap: 7px; margin: 0; }
+.purchase-confirmation dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.purchase-confirmation dt { color: #888398; }
+.purchase-confirmation dd { margin: 0; text-align: right; }
+.purchase-confirmation > p { margin: 11px 0; color: #827a9d; font-size: 10px; }
+.account-action-row { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.account-action-row .primary-button { min-height: 32px; font-size: 11px; }
+.order-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.order-card-heading > div { min-width: 0; }
+.order-card-heading div > span { display: block; overflow: hidden; margin-top: 4px; color: #9b97a8; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.account-status { flex-shrink: 0; padding: 3px 7px; border-radius: 10px; color: #756f82; background: #f0eef3; font-size: 9px; }
+.account-status.status-0 { color: #a0691f; background: #fff3dc; }
+.account-status.status-1 { color: #28755b; background: #eaf8f1; }
+.account-status.status-2 { color: #8b8794; background: #f0eff2; }
+.order-card-meta { display: flex; justify-content: space-between; gap: 10px; margin: 12px 0 5px; color: #6f6a7c; }
+.order-card-meta strong { color: #4f4a5e; }
+.account-order-card > small { display: block; margin-top: 5px; color: #a29eae; font-size: 9px; }
+.order-result { display: flex; align-items: center; gap: 6px; margin-top: 11px; padding: 8px; border-radius: 7px; color: #85808f; background: #f7f6f8; font-size: 10px; }
+.order-result.success { color: #2b755d; background: #eff9f4; }
+.demo-payment-box, .offline-payment-box { margin-top: 12px; padding: 10px; border-radius: 8px; background: #f8f6ff; }
+.demo-payment-box p { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+.demo-payment-box p strong { color: #6556aa; font-size: 10px; }
+.demo-payment-box p span { color: #a06c50; font-size: 9px; }
+.offline-payment-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff8e9; }
+.offline-payment-box p { margin: 0; color: #946b2c; font-size: 10px; line-height: 1.6; }
+@keyframes account-popover-in { from { opacity: 0; transform: translateY(5px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (max-width: 560px) {
+  .account-credit-summary { grid-template-columns: 1fr 1fr; }
+  .account-next-expiry { grid-column: 1 / -1; border-top: 1px solid #ece9f5; }
+  .account-credit-summary > div:nth-child(2) { border-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-center-panel { animation: none; }
+}

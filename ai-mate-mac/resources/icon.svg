@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="110" y1="80" x2="900" y2="960" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9583F4"/>
+      <stop offset="0.52" stop-color="#705EDD"/>
+      <stop offset="1" stop-color="#4C3BAD"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="512" y1="200" x2="512" y2="820" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E9E4FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="220" fill="url(#bg)"/>
+  <circle cx="795" cy="220" r="150" fill="#FFFFFF" opacity="0.08"/>
+  <circle cx="210" cy="820" r="240" fill="#2F237B" opacity="0.12"/>
+  <path d="M512 188L581 425L818 512L581 599L512 836L443 599L206 512L443 425L512 188Z" fill="url(#shine)"/>
+  <path d="M766 149L790 218L859 242L790 266L766 335L742 266L673 242L742 218L766 149Z" fill="#FFFFFF" opacity="0.9"/>
+  <path d="M282 665L301 715L351 734L301 753L282 803L263 753L213 734L263 715L282 665Z" fill="#D9D0FF" opacity="0.85"/>
+</svg>

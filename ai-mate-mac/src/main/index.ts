@@ -1,0 +1,234 @@
+/*
+ * Copyright (c) 2026 AI Mate
+ * Author: wellijohn1991@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * For commercial licensing, contact: wellijohn1991@gmail.com
+ * Note: "AI Mate" and logo are trademarks, not licensed by Apache 2.0.
+ */
+
+import fs from 'node:fs'
+import path from 'node:path'
+import { app, BrowserWindow, Menu, shell } from 'electron'
+import type { RunEvent } from '../shared/types'
+import { Store } from './services/store'
+import { ModelClient } from './agent/model'
+import type { ModelUsageHandler } from './agent/model'
+import { McpManager } from './services/mcp'
+import { AgentOrchestrator } from './agent/orchestrator'
+import { registerCoreIpc } from './services/ipc'
+import { registerExtensionIpc } from './services/extensions'
+import { TaskScheduler } from './services/scheduler'
+import { ScheduleNotificationService } from './services/schedule-notifications'
+import { runScheduledTask } from './services/schedule-runner'
+import { sendScheduleEmail } from './services/mailer'
+import { assertNotificationVerified, sendScheduleWebhook } from './services/notifications'
+import { CredentialManager, isCredentialAuthError } from './services/credentials'
+import { PermissionDialogManager } from './services/permission-dialog'
+import { decryptSecret } from './services/safe-vault'
+import { ProviderStore, initProviderVault } from './providers/provider-store'
+import { registerProviderIpc } from './providers/provider-ipc'
+import { migrateLegacyProviders } from './providers/migration'
+
+let mainWindow: BrowserWindow | null = null
+let mcp: McpManager | undefined
+
+// macOS 应用菜单（关于 / 退出 …）由系统按应用名生成；显式固定产品名，dev 与打包版一致。
+// 数据目录固定为 WorkBuddy Max，跨升级保留本地工作区与配置。
+app.setName('AI Mate')
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 920,
+    minWidth: 1100,
+    minHeight: 720,
+    show: false,
+    title: 'AI Mate',
+    backgroundColor: '#f7f8fc',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 18, y: 18 },
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+    },
+  })
+  mainWindow.once('ready-to-show', () => mainWindow?.show())
+  mainWindow.on('closed', () => { mainWindow = null })
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (url !== mainWindow?.webContents.getURL()) event.preventDefault()
+  })
+  if (process.env.VITE_DEV_SERVER_URL) void mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL)
+  else void mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
+  if (process.argv.includes('--screenshot')) {
+    mainWindow.once('ready-to-show', () => mainWindow?.show())
+    mainWindow.webContents.once('did-finish-load', () => {
+      setTimeout(async () => {
+        try {
+          const target = process.env.SHOT_OUT || path.join(app.getPath('temp'), 'aimate-onboarding.png')
+          const image = await mainWindow!.webContents.capturePage()
+          await fs.promises.writeFile(target, image.toPNG())
+          console.log('SCREENSHOT_DONE ' + target)
+          app.exit(0)
+        } catch (error) {
+          console.error('SCREENSHOT_FAILED ' + (error instanceof Error ? error.message : String(error)))
+          app.exit(1)
+        }
+      }, 3200)
+    })
+  }
+  if (process.argv.includes('--smoke-test')) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      setTimeout(() => {
+        if (!process.env.AIMATE_SMOKE_VIEW) {
+          setTimeout(() => mainWindow?.webContents.send('permission:request', { id: 'smoke-permission', kind: 'operation', target: 'shell_exec', operation: '## 授权测试\n\n| 项目 | 结果 |\n|---|---|\n| Markdown | 正常 |\n\n```bash\necho authorized\n```', detail: '界面冒烟测试授权请求' }), 500)
+        }
+        const finish = (ok: boolean, detail: string) => {
+          if (ok) console.log('SMOKE_TEST_OK')
+          else console.error('SMOKE_TEST_FAILED: ' + detail)
+          app.exit(ok ? 0 : 1)
+        }
+        // 第一步：纯 DOM 探针（同步、不触碰 IPC，验证渲染层与 contextBridge 已就绪）。
+        mainWindow?.webContents.executeJavaScript(`JSON.stringify({
+          hasDesktop: Boolean(window.desktop),
+          shell: Boolean(document.querySelector('.app-shell')),
+          loading: Boolean(document.querySelector('.app-loading')),
+        })`).then(() => mainWindow?.webContents.executeJavaScript(`window.desktop.getBootstrap()
+            .then((b) => JSON.stringify({ ok: true, providers: Array.isArray(b.providers), shell: Boolean(document.querySelector('.app-shell')), noLogin: !document.querySelector('.login-page') }))
+            .catch((e) => JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) }))`)
+        ).then((result) => {
+          const checks = JSON.parse(String(result)) as Record<string, unknown>
+          finish(checks.ok === true && checks.shell === true && checks.noLogin === true, String(result))
+        }).catch((error) => {
+          finish(false, error instanceof Error ? error.message : String(error))
+        })
+      }, 1500)
+    })
+  }
+}
+
+// Keep the original data location across the AI Mate rebrand so login state and local work survive upgrades.
+if (!process.argv.some((argument) => argument.startsWith('--user-data-dir'))) {
+  app.setPath('userData', path.join(app.getPath('appData'), 'WorkBuddy Max'))
+}
+
+app.whenReady().then(async () => {
+  const userData = app.getPath('userData')
+  const store = new Store(userData)
+  const credentials = new CredentialManager(store, (states) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('credential:event', states)
+  })
+  // 模型服务注册表：Key 经系统密钥箱加密；迁移旧版云端网关 / Ollama 配置。
+  initProviderVault(userData)
+  const providers = new ProviderStore(userData)
+  try {
+    migrateLegacyProviders(userData, providers, decryptSecret)
+  } catch (error) {
+    console.error('[providers] 旧配置迁移失败（已忽略）:', error)
+  }
+  // 把激活 provider 同步为既有 Agent 管线消费的 provider 镜像。
+  const syncActiveProviderToSettings = () => {
+    const resolved = providers.resolveActiveSettings()
+    if (resolved) store.syncActiveProvider(resolved.settings)
+  }
+  syncActiveProviderToSettings()
+  mcp = new McpManager({
+    onSuccess: (server) => credentials.markValid({ kind: 'mcp', resourceId: server.id, name: server.name }),
+    onError: (server, error) => { if (isCredentialAuthError(error)) credentials.markAuthError({ kind: 'mcp', resourceId: server.id, name: server.name }, error) },
+  })
+  const emit = (event: RunEvent) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('agent:event', event)
+  }
+  const modelFactory = (onUsage?: ModelUsageHandler) => {
+    const resolved = providers.resolveActiveSettings()
+    if (!resolved) throw new Error('尚未配置模型服务，请先在「设置 → 模型服务」中添加一个模型服务')
+    // 每次取最新激活镜像，保证用户在设置中切换后立即生效。
+    store.syncActiveProvider(resolved.settings)
+    return new ModelClient(resolved.settings, resolved.apiKey, {
+      onAuthFailure: (message) => credentials.markAuthError({ kind: 'model', name: resolved.settings.name }, message),
+      onSuccess: () => credentials.markValid({ kind: 'model', name: resolved.settings.name }),
+      onUsage,
+    })
+  }
+  const permissionDialogs = new PermissionDialogManager(() => mainWindow)
+  const orchestrator = new AgentOrchestrator(store, mcp, modelFactory, emit, (request) => permissionDialogs.prompt(request))
+  const scheduleNotifications = new ScheduleNotificationService(() => mainWindow)
+  const scheduler = new TaskScheduler({
+    store,
+    runTask: (task) => runScheduledTask(store, orchestrator, task),
+    sendResult: async (task, result) => {
+      const settings = store.getSettings()
+      const channel = task.notificationChannel || 'email'
+      assertNotificationVerified(settings, channel)
+      const resultText = result.text.trim()
+      const attachmentList = result.attachments.length
+        ? '\n\n**结果文件**\n' + result.attachments.map((file) => '- ' + file.name).join('\n')
+        : ''
+      if (!resultText && !result.attachments.length) throw new Error('大模型未生成可推送的文本或文档结果')
+      if (channel === 'email') {
+        const email = settings.email
+        let password = ''
+        if (email.passwordEncrypted) password = decryptSecret(email.passwordEncrypted, '邮箱授权码')
+        try {
+          await sendScheduleEmail(email, password, {
+            subject: '【AI Mate 定时任务】' + task.name,
+            text: (resultText || '大模型已整理并生成本次结果文档，请查收附件。') + attachmentList,
+            recipients: task.recipients.length ? task.recipients : undefined,
+            attachments: result.attachments,
+          })
+          credentials.markValid({ kind: 'email', name: email.user || 'SMTP 邮箱' })
+        } catch (error) {
+          if (isCredentialAuthError(error)) credentials.markAuthError({ kind: 'email', name: email.user || 'SMTP 邮箱' }, error)
+          throw error
+        }
+        return
+      }
+      if (!resultText) throw new Error('大模型未生成可推送的文本结果，请要求任务输出文本摘要，或改用邮箱接收结果文档')
+      const config = settings[channel]
+      const webhook = decryptSecret(config.webhookEncrypted, '机器人 Webhook')
+      const secret = decryptSecret(config.secretEncrypted, '机器人签名密钥')
+      await sendScheduleWebhook(channel, config, webhook, secret, {
+        subject: '【AI Mate 定时任务】' + task.name,
+        text: resultText + attachmentList,
+      })
+    },
+    onFailure: (task, reason, stage) => scheduleNotifications.notifyFailure({ taskName: task.name, reason, stage }),
+  })
+  scheduler.start()
+  const context = { store, mcp, orchestrator, modelFactory, scheduler, credentials, permissionDialogs, getWindow: () => mainWindow, providers }
+  registerCoreIpc(context)
+  registerExtensionIpc(context)
+  registerProviderIpc({ providers, audit: (entry) => store.audit(entry) })
+  credentials.start()
+  createWindow()
+  const template: Electron.MenuItemConstructorOptions[] = [
+    { role: 'appMenu' },
+    { role: 'editMenu' },
+    { role: 'viewMenu' },
+    { role: 'windowMenu' },
+  ]
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+  app.on('before-quit', () => { scheduler.stop(); credentials.stop(); permissionDialogs.closeAll(); store.flush() })
+}).catch((error) => {
+  console.error(error)
+  app.exit(1)
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})
+
+app.on('before-quit', () => {
+  void mcp?.closeAll()
+})

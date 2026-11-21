@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞私下披露
+    url: https://example.com/security
+    about: 请勿公开提交安全问题、密钥泄露或越权漏洞，通过私下渠道联系维护者。
+  - name: 商业版能力（计费/多租户/SSO/设备授权）
+    url: https://example.com/editions
+    about: 积分计费、团队空间、SSO/LDAP、设备授权与水印管控属商业版，不在社区版范围内。

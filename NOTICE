@@ -1,0 +1,75 @@
+# NOTICE — AI Mate Community Core
+
+Copyright (c) 2026 AI Mate
+Contact: wellijohn1991@gmail.com
+
+本产品基于 AI Mate Community Core 构建，采用 Apache License 2.0 + 商业许可的双许可模式。
+本文件列出本产品所包含或引用的第三方开源组件及其许可。完整许可文本见各组件自身的 LICENSE 文件。
+
+## 一、许可合规声明
+
+- 本产品**不包含任何 GPL-2.0、GPL-3.0、AGPL、SSPL 等强 Copyleft 许可的运行时依赖**。
+- 所有第三方依赖均采用与 Apache License 2.0 兼容的宽松许可：
+  MIT、BSD-2-Clause、BSD-3-Clause、Apache-2.0、ISC、MPL-2.0、Zlib、Unlicense、0BSD、BlueOak-1.0.0 等。
+- MPL-2.0 为文件级弱 Copyleft，仅要求对其自身被修改的文件开源，不影响本产品整体以 Apache 2.0 发布。
+
+## 二、需要特别说明的组件
+
+### jszip（双许可，选择 MIT 分支）
+- 用途：Excel / Word / PPTX 等 Office 文档的压缩打包（exceljs、mammoth、pptxgenjs 间接依赖）。
+- 声明许可：`(MIT OR GPL-3.0-or-later)`。
+- 本产品依据其「二选一」条款，**明确选择 MIT License 分支**使用，从而不触发 GPL-3.0 义务。
+- 项目地址：https://github.com/Stuk/jszip
+
+### buffers、png-js（package.json 未显式标注许可证）
+- `buffers@0.1.1`、`png-js@2.0.0` 为 Node 生态早期工具库，其仓库与源码均采用 MIT 许可，
+  仅因 package.json 缺少 license 字段被扫描工具标记为 UNSPECIFIED。
+- 本产品按其实际 MIT 许可条款使用。
+
+## 三、Electron 客户端（ai-mate-mac）主要依赖
+
+| 组件 | 用途 | 许可 |
+|---|---|---|
+| electron | 跨平台桌面运行时 | MIT |
+| react / react-dom | 渲染层 UI 框架 | MIT |
+| vite / rolldown-vite | 构建工具 | MIT |
+| typescript | 类型系统 | Apache-2.0 |
+| electron-builder | 安装包打包 | MIT |
+| vitest | 单元测试框架 | MIT |
+| lucide-react | 图标库 | ISC |
+| exceljs | Excel 文档处理 | MIT |
+| docx | Word 文档生成 | MIT |
+| pptxgenjs | PPT 文档生成 | MIT |
+| pdf-lib / pdfjs-dist | PDF 处理 | MIT / Apache-2.0 |
+| mammoth | Word 文本提取 | BSD-2-Clause |
+| jszip | 压缩打包 | MIT（见上，二选一中选择 MIT） |
+| zod | 数据校验 | MIT |
+| 其余约 700 个间接依赖 | 工具与运行库 | MIT / BSD / ISC / Apache-2.0 等宽松许可 |
+
+完整依赖树可通过 `npm ls --all` 或 `npm install` 后查看各包 `node_modules/<pkg>/package.json`
+中的 `license` 字段与随附 LICENSE 文件获取。
+
+## 四、模型网关（ai-mate-server）主要依赖
+
+| 组件 | 用途 | 许可 |
+|---|---|---|
+| Spring Boot 2.7（web / webflux / validation / test） | 应用框架与 WebClient | Apache-2.0 |
+| Project Lombok | 编译期代码生成 | MIT |
+| OkHttp MockWebServer | 测试用 HTTP Mock | Apache-2.0 |
+| Maven 及默认插件 | 构建工具 | Apache-2.0 |
+
+网关不引入任何数据库驱动、Redis 客户端、安全框架或需强 Copyleft 的组件。
+
+## 五、商标与署名
+
+- 「AI Mate」名称与 Logo 为 AI Mate 商标，**不在 Apache 2.0 授权范围内**，详见根目录 `LICENSE`。
+- 第三方名称、商标归各自权利人所有，本文件中的引用仅为说明用途。
+
+## 六、再分发须知
+
+再分发本产品或其衍生版本时，请：
+
+1. 保留本 NOTICE 文件及各源码文件中的版权头部；
+2. 随附 `LICENSE` 与 `LICENSE-APACHE`；
+3. 保留所包含第三方组件的许可与署名；
+4. 替换「AI Mate」名称与 Logo 为你自己的品牌，避免商标混淆。

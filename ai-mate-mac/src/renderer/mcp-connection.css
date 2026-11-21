@@ -1,0 +1,78 @@
+/*
+ * Copyright (c) 2026 AI Mate
+ * Author: wellijohn1991@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * For commercial licensing, contact: wellijohn1991@gmail.com
+ * Note: "AI Mate" and logo are trademarks, not licensed by Apache 2.0.
+ */
+
+/* MCP 先测试后启用：草稿测试面板、未验证角标与停用态 */
+.mcp-test-panel {
+  margin: 4px 0 2px;
+  padding: 13px 14px;
+  border: 1px solid #e9e5f2;
+  border-radius: 11px;
+  background: #faf9fd;
+}
+.mcp-test-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.mcp-test-result {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.mcp-test-result.ok { color: #2f9b75; }
+.mcp-test-result.fail { color: #d05c67; word-break: break-word; }
+.connection-card .unverified-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  vertical-align: middle;
+  color: #b06a1f;
+  background: #fff2dd;
+  border: 1px solid #f6ddb8;
+  font-size: 9px;
+  font-weight: 600;
+}
+.connection-card.is-disabled { opacity: .72; }
+.connection-card.is-disabled h3 { color: #9a93a4; }
+.composer-model-test {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: calc(100% - 20px);
+  margin: 8px 10px 2px;
+  padding: 8px 10px;
+  border: 1px solid #e3def0;
+  border-radius: 8px;
+  color: #6753d0;
+  background: #f6f3ff;
+  font-size: 11px;
+  cursor: pointer;
+}
+.composer-model-test:hover:not(:disabled) { background: #ede8fc; }
+.composer-model-test:disabled { opacity: .6; cursor: default; }
+.skillhub-pagination .skillhub-page-num {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid #e3def0;
+  border-radius: 8px;
+  color: #5b5470;
+  background: #fff;
+  font-size: 11px;
+  cursor: pointer;
+}
+.skillhub-pagination .skillhub-page-num:hover:not(:disabled) { border-color: #b6a8ec; color: #5f4bc4; }
+.skillhub-pagination .skillhub-page-num.active { color: #fff; background: #6c5ce7; border-color: #6c5ce7; cursor: default; }
+.skillhub-pagination .skillhub-page-gap { color: #b0a9bb; }
+.skillhub-pagination .skillhub-page-info { margin-left: 4px; color: #a099ad; }

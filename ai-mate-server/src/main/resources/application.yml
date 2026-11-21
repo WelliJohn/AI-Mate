@@ -1,0 +1,82 @@
+# Copyright (c) 2026 AI Mate
+# Author: wellijohn1991@gmail.com
+#
+# Licensed under the Apache License, Version 2.0.
+# For commercial licensing, contact: wellijohn1991@gmail.com
+# Note: "AI Mate" and logo are trademarks, not licensed by Apache 2.0.
+
+server:
+  port: 8080
+  tomcat:
+    uri-encoding: UTF-8
+    threads:
+      max: 400
+  # SSE / async long connections (streaming chat completions)
+  async:
+    request-timeout: 300000
+
+spring:
+  application:
+    name: ai-mate-gateway
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: always
+
+# ====== AI-Mate stateless model proxy gateway ======
+aimate:
+  gateway:
+    # 可空；非空时所有请求必须带 Authorization: Bearer <api-key>，留空则本机免鉴权
+    api-key: ${GATEWAY_API_KEY:}
+    # 上游请求整体超时（秒），流式连接同样适用
+    timeout-seconds: ${GATEWAY_TIMEOUT_SECONDS:300}
+    upstreams:
+      # 阿里云百炼（OpenAI 兼容模式）
+      - name: bailian
+        provider-type: dashscope
+        base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+        api-key: ${DASHSCOPE_API_KEY:}
+        models:
+          - id: qwen-plus
+            upstream-model: qwen-plus
+            supports-vision: false
+            context-window: 131072
+          - id: qwen-vl-max
+            upstream-model: qwen-vl-max
+            supports-vision: true
+            context-window: 32768
+      # 火山方舟（OpenAI 兼容接入）
+      - name: volcengine
+        provider-type: volcengine
+        base-url: https://ark.cn-beijing.volces.com/api/v3
+        api-key: ${ARK_API_KEY:}
+        models:
+          - id: doubao-pro-32k
+            # 火山方舟的 upstream-model 通常为推理接入点 ID（ep-xxxx），按控制台实际值修改
+            upstream-model: ep-xxxxxxxxxxxx
+            supports-vision: false
+            context-window: 32768
+      # DeepSeek 官方
+      - name: deepseek
+        provider-type: deepseek
+        base-url: https://api.deepseek.com/v1
+        api-key: ${DEEPSEEK_API_KEY:}
+        models:
+          - id: deepseek-chat
+            upstream-model: deepseek-chat
+            supports-vision: false
+            context-window: 65536
+      # 本地 Ollama（免 key）
+      - name: ollama-local
+        provider-type: ollama
+        base-url: http://127.0.0.1:11434/v1
+        api-key: ""
+        models:
+          - id: qwen2.5:7b-instruct
+            upstream-model: qwen2.5:7b-instruct
+            supports-vision: false
+            context-window: 32768
+
+logging:
+  level:
+    com.aimate: info

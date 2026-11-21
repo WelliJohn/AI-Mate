@@ -1,0 +1,47 @@
+name: Gateway CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ai-mate-server/**'
+      - '.github/workflows/gateway-ci.yml'
+  pull_request:
+    paths:
+      - 'ai-mate-server/**'
+      - '.github/workflows/gateway-ci.yml'
+
+defaults:
+  run:
+    working-directory: ai-mate-server
+
+jobs:
+  build-and-test:
+    name: Maven Build & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 11
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+          cache: maven
+
+      - name: Build and test
+        run: mvn -B clean verify
+
+      - name: Health smoke (no external deps)
+        run: |
+          mvn -B package -DskipTests
+          java -jar target/ai-mate-core.jar &
+          APP_PID=$!
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health | grep -q UP; then
+              echo "health check passed"; kill $APP_PID; exit 0
+            fi
+            sleep 2
+          done
+          echo "health check failed"; kill $APP_PID; exit 1

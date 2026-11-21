@@ -1,0 +1,72 @@
+name: Bug 报告
+description: 报告社区开源版的缺陷
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！安全漏洞请勿在此提交，发送邮件至维护者私下披露。
+  - type: dropdown
+    id: component
+    attributes:
+      label: 涉及组件
+      multiple: true
+      options:
+        - macOS 客户端
+        - 模型网关 ai-mate-server
+        - Windows 客户端（待重新同源）
+        - 部署脚本 / Docker
+        - 文档 / CI
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 接入模式
+      options:
+        - 直连模式（百炼/火山/DeepSeek 等云端 API）
+        - 直连模式（本地 Ollama，免 Key）
+        - 网关模式（自托管 AI Mate Gateway）
+        - 不确定
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 最小可复现步骤，包含输入与期望结果
+      placeholder: |
+        1. 启动 ...
+        2. 选择模型 ...
+        3. 上传文档 ...
+        4. 观察到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / 提交号
+      placeholder: 例如 v1.0.0 / commit sha
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: 环境信息
+      description: 操作系统、Node/JDK 版本、Ollama 版本与模型、日志（注意脱敏）
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 自查
+      options:
+        - label: 我已在最新提交上复现
+          required: true
+        - label: 日志中不包含 API Key / 令牌 / 个人隐私
+          required: true

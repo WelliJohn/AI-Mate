@@ -1,0 +1,62 @@
+# ===== 依赖与构建产物 =====
+node_modules/
+out/
+dist/
+release/
+target/
+build/
+coverage/
+*.tsbuildinfo
+
+# 客户端根目录的历史 TS 编译残留（真实源码在 src/，产物在 out/）
+ai-mate-mac/*.js
+ai-mate-mac/*.d.ts
+ai-mate-mac/*.js.map
+
+# ===== Electron builder 产物 =====
+*.blockmap
+latest-mac.yml
+latest-linux.yml
+latest.yml
+builder-debug.yml
+*.app/
+
+# ===== 嵌入式运行时（由 scripts/fetch-runtime.sh 按需拉取，不入 Git）=====
+resources/python/
+**/resources/python/
+
+# ===== 本地冒烟 / 运行缓存 =====
+.smoke/
+**/.smoke/
+*.tmp/
+
+# ===== 日志与临时文件 =====
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ===== 系统文件 =====
+.DS_Store
+Thumbs.db
+
+# ===== 编辑器 / IDE =====
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ===== 本地环境变量（保留 .env.example）=====
+.env
+.env.local
+.env.*.local
+.env.*
+!.env.example
+
+# ===== 本地运行时数据 / 密钥 =====
+provider-secrets.json
+*.pem
+*.key
+*.p12
+*.cer

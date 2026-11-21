@@ -1,0 +1,115 @@
+/* 云文档（侧边栏独立入口，个人云文档管理） */
+.clouddoc-panel { max-width: 1240px; margin: 0 auto; }
+.clouddoc-toolbar { align-items: center; }
+.clouddoc-actions { display: flex; align-items: center; gap: 8px; }
+.clouddoc-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; align-items: start; }
+
+.clouddoc-folders { border: 1px solid #e6e3ed; border-radius: 13px; background: #fff; overflow: hidden; }
+.clouddoc-folders > header { padding: 13px 15px; border-bottom: 1px solid #efecf2; color: #625472; font-size: 11px; font-weight: 600; }
+.clouddoc-folder-list { max-height: 520px; overflow-y: auto; padding: 6px; }
+
+/* 个人目录 / 国家标准库 分区切换 */
+.clouddoc-section-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 8px; border-bottom: 1px solid #efecf2; background: #faf9fd; }
+.clouddoc-section-switch button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 4px; border: 0; border-radius: 8px; background: transparent; color: #7d7590; font-size: 11px; cursor: pointer; }
+.clouddoc-section-switch button.active { background: #eee9fb; color: #5b45c0; font-weight: 600; }
+.clouddoc-section-switch button:not(.active):hover { background: #f1eef8; }
+
+/* 右侧 我的文档/我的引用/全文搜索 标签页 */
+.clouddoc-right-tabs { display: flex; gap: 6px; padding: 12px 0 0; }
+.clouddoc-right-tabs button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 14px; border: 1px solid #e6e3ed; border-radius: 999px; background: #fff; color: #7d7590; font-size: 11px; cursor: pointer; }
+.clouddoc-right-tabs button.active { border-color: #b7a8e8; background: #f1edfc; color: #5b45c0; font-weight: 600; }
+
+/* 可折叠目录树箭头 */
+.clouddoc-folder-toggle { flex-shrink: 0; display: inline-grid; place-items: center; width: 16px; height: 16px; color: #9b93a5; cursor: pointer; }
+.clouddoc-folder-toggle.placeholder { cursor: default; }
+.clouddoc-folder-toggle-dot { color: #cbc5d6; font-size: 13px; line-height: 1; }
+.clouddoc-folder-item .clouddoc-folder-toggle svg { display: block; }
+
+.clouddoc-folder-row { position: relative; display: flex; align-items: center; border-radius: 8px; }
+.clouddoc-folder-row:hover { background: #f6f4fb; }
+.clouddoc-folder-row.active { background: #eee9fb; }
+.clouddoc-folder-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 8px 4px; border: 0; background: transparent; color: #5d5470; font-size: 11px; text-align: left; cursor: pointer; }
+.clouddoc-folder-row.active .clouddoc-folder-item { color: #5b45c0; font-weight: 600; }
+.clouddoc-folder-icon { flex-shrink: 0; color: #9b93a5; font-size: 10px; }
+.clouddoc-folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clouddoc-folder-actions { display: none; gap: 2px; padding-right: 6px; }
+.clouddoc-folder-row:hover .clouddoc-folder-actions { display: flex; }
+.clouddoc-folder-actions button { display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 6px; color: #9b93a5; background: transparent; cursor: pointer; }
+.clouddoc-folder-actions button:hover { color: #5b45c0; background: #e7e0f8; }
+.clouddoc-tree-empty { padding: 22px 12px; color: #a5a0b0; font-size: 10px; text-align: center; }
+
+.clouddoc-list { border: 1px solid #e6e3ed; border-radius: 13px; background: #fff; padding: 4px 18px 16px; min-height: 320px; }
+.clouddoc-list-header { display: flex; align-items: center; justify-content: space-between; padding: 15px 0 10px; }
+.clouddoc-list-header h3 { margin: 0 0 4px; color: #453c56; font-size: 14px; }
+.clouddoc-list-header span { color: #9b93a5; font-size: 10px; }
+.clouddoc-table { width: 100%; border-collapse: collapse; }
+.clouddoc-table th { padding: 9px 8px; border-bottom: 1px solid #eeeaf3; color: #a094ad; font-size: 9px; font-weight: 500; text-align: left; }
+.clouddoc-table td { padding: 11px 8px; border-bottom: 1px solid #f4f1f8; color: #6b6279; font-size: 10px; vertical-align: middle; }
+.clouddoc-doc-name { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.clouddoc-doc-name > div { min-width: 0; }
+.clouddoc-doc-name strong { display: block; overflow: hidden; color: #453c56; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.clouddoc-doc-name small { display: block; overflow: hidden; margin-top: 3px; color: #a5a0b0; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.clouddoc-ext { flex-shrink: 0; display: grid; place-items: center; width: 34px; height: 30px; border-radius: 7px; color: #6c55c5; background: #f1edfc; font-size: 8px; font-weight: 700; }
+.clouddoc-status { display: inline-block; padding: 4px 8px; border-radius: 999px; font-size: 9px; }
+.clouddoc-status.status-ready { color: #2f855f; background: #e7f6ef; }
+.clouddoc-status.status-processing { color: #b7791f; background: #fdf3e2; }
+.clouddoc-status.status-failed { color: #c0564f; background: #fdeceb; }
+.clouddoc-row-actions { display: flex; gap: 4px; }
+.clouddoc-row-actions button { padding: 4px 8px; border: 0; border-radius: 6px; color: #6753c4; background: transparent; font-size: 10px; cursor: pointer; }
+.clouddoc-row-actions button:hover { background: #f0ebfb; }
+.clouddoc-row-actions button.danger { color: #c0564f; }
+.clouddoc-row-actions button.danger:hover { background: #fdeceb; }
+.clouddoc-row-actions button:disabled { cursor: not-allowed; opacity: .6; }
+.clouddoc-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding-top: 12px; color: #8d8599; font-size: 10px; }
+
+.clouddoc-modal .modal-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #ece7f0; }
+.clouddoc-field { display: flex; flex-direction: column; gap: 7px; }
+.clouddoc-field label { color: #766c80; font-size: 10px; }
+.clouddoc-field input, .clouddoc-field select { height: 34px; padding: 0 10px; border: 1px solid #dfdbe6; border-radius: 8px; background: #fff; font-size: 11px; }
+.clouddoc-field input:focus, .clouddoc-field select:focus { border-color: #b7a8e8; outline: none; box-shadow: 0 0 0 3px rgba(155, 135, 223, .16); }
+.clouddoc-preview-text { max-height: 54vh; margin: 0; padding: 15px; overflow-y: auto; border: 1px solid #ebe6f2; border-radius: 10px; background: #fbfafd; color: #4b4459; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 11px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+
+.clouddoc-modal-tip { margin: 0 0 14px; padding: 10px 12px; border-radius: 9px; background: #f4f1fc; color: #6b5fa3; font-size: 11px; line-height: 1.6; }
+
+/* 全文内容搜索 */
+.clouddoc-search-bar { display: flex; align-items: center; gap: 8px; margin: 6px 0 12px; }
+.clouddoc-search-bar > svg { flex-shrink: 0; color: #9b93a5; }
+.clouddoc-search-bar input { flex: 1; height: 38px; padding: 0 12px; border: 1px solid #dfdbe6; border-radius: 9px; background: #fff; font-size: 12px; }
+.clouddoc-search-bar input:focus { border-color: #b7a8e8; outline: none; box-shadow: 0 0 0 3px rgba(155, 135, 223, .16); }
+.clouddoc-search-bar button { display: inline-flex; align-items: center; gap: 5px; height: 38px; padding: 0 16px; }
+.clouddoc-search-meta { margin: 0 0 12px; color: #8d8599; font-size: 11px; }
+.clouddoc-search-results { display: flex; flex-direction: column; gap: 10px; }
+.clouddoc-search-hit { display: block; width: 100%; padding: 13px 14px; border: 1px solid #ece8f3; border-radius: 11px; background: #fbfafd; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.clouddoc-search-hit:hover { border-color: #c3b4ee; background: #f7f4fe; }
+.clouddoc-search-hit-title { display: flex; align-items: center; gap: 9px; }
+.clouddoc-search-hit-title strong { color: #453c56; font-size: 12px; }
+.clouddoc-search-snippet { margin: 8px 0 6px; color: #6b6279; font-size: 11px; line-height: 1.7; white-space: normal; word-break: break-word; }
+.clouddoc-search-hit small { color: #a5a0b0; font-size: 10px; }
+.clouddoc-search-hit mark, .clouddoc-search-hit-title mark { padding: 0 2px; border-radius: 4px; background: #fde9b8; color: #7a5a12; }
+
+.clouddoc-toolbar-context { flex: 1; color: #91899e; font-size: 11px; }
+.clouddoc-all-documents { width: calc(100% - 12px); display: flex; align-items: center; gap: 7px; margin: 7px 6px 2px; padding: 9px 10px; border-radius: 8px; color: #6c637c; background: transparent; font-size: 11px; text-align: left; }
+.clouddoc-all-documents:hover { background: #f4f1f9; }
+.clouddoc-all-documents.active { color: #5b45c0; background: #eee9fb; font-weight: 600; }
+.clouddoc-first-folder { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 12px 8px 20px; color: #a094ad; text-align: center; }
+.clouddoc-first-folder p { margin: 0; font-size: 10px; line-height: 1.6; }
+.clouddoc-shared-tree { margin-top: 8px; padding-top: 8px; border-top: 1px solid #efecf2; }
+.clouddoc-shared-tree > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px 8px; color: #6c637c; font-size: 10px; font-weight: 600; }
+.clouddoc-shared-tree > header small { color: #a094ad; font-size: 8px; font-weight: 400; }
+.clouddoc-shared-tree .clouddoc-folder-item { color: #756d83; }
+.clouddoc-folder-error { margin: 6px; padding: 10px; border-radius: 8px; color: #a44e58; background: #fff3f4; font-size: 10px; line-height: 1.6; }
+.clouddoc-folder-error p { margin: 0 0 5px; }
+.clouddoc-tree-empty { display: flex; align-items: center; justify-content: center; gap: 7px; }
+.clouddoc-inline-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 5px 0 10px; padding: 10px 12px; border-radius: 9px; color: #a44e58; background: #fff3f4; font-size: 10px; line-height: 1.6; }
+.clouddoc-inline-error span { min-width: 0; overflow-wrap: anywhere; }
+.clouddoc-inline-error .text-button { flex-shrink: 0; }
+.clouddoc-preview-error p { max-width: 560px; overflow-wrap: anywhere; }
+.clouddoc-preview-truncated { margin: 8px 0 0; color: #9b93a5; font-size: 10px; }
+.clouddoc-list .empty-state .secondary-button { margin-top: 10px; }
+.clouddoc-row-actions { flex-wrap: wrap; }
+
+@media (max-width: 900px) {
+  .clouddoc-layout { grid-template-columns: 1fr; }
+  .clouddoc-list { overflow-x: auto; }
+  .clouddoc-table { min-width: 680px; }
+}

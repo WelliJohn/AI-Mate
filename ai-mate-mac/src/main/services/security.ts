@@ -1,0 +1,77 @@
+/*
+ * Copyright (c) 2026 AI Mate
+ * Author: wellijohn1991@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * For commercial licensing, contact: wellijohn1991@gmail.com
+ * Note: "AI Mate" and logo are trademarks, not licensed by Apache 2.0.
+ */
+
+import fs from 'node:fs'
+import path from 'node:path'
+
+export function insideRoot(candidate: string, root: string): boolean {
+  const relative = path.relative(path.resolve(root), path.resolve(candidate))
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))
+}
+
+export function normalizePath(input: string, base = process.cwd()): string {
+  const resolved = path.resolve(base, input)
+  let existing = resolved
+  while (!fs.existsSync(existing) && existing !== path.dirname(existing)) existing = path.dirname(existing)
+  const realExisting = fs.realpathSync(existing)
+  return path.join(realExisting, path.relative(existing, resolved))
+}
+
+// 仅拦截可能包含私密凭据的资源。公钥、公开证书（crt/cer/der/p7b/p7c）不含私钥，不按敏感文件拦截。
+const sensitiveNames = /^(?:\.env(?:\..+)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|id_(?:rsa|dsa|ecdsa|ed25519)|credentials(?:\.json)?|secrets?\.(?:json|ya?ml)|[^/]+\.(?:pem|key|p12|pfx|jks|keystore|kdbx|keychain(?:-db)?|mobileprovision))$/i
+const sensitiveDirectories = new Set(['.ssh', '.gnupg', '.aws', '.azure', '.kube', '.docker', 'keychains'])
+const publicKeyName = /^id_(?:rsa|dsa|ecdsa|ed25519)\.pub$/i
+
+export function isSensitivePath(input: string): boolean {
+  const normalized = path.resolve(input).replace(/\\/g, '/')
+  const parts = normalized.split('/')
+  const name = (parts.at(-1) || '').toLowerCase()
+  // 明确读取公钥是安全的；但不因此开放整个 .ssh 目录。
+  if (publicKeyName.test(name)) return false
+  const environmentTemplate = /^\.env(?:\..+)?$/.test(name) && /(?:^|\.)(?:example|sample|template|defaults?)$/.test(name)
+  return parts.some((part) => sensitiveDirectories.has(part.toLowerCase())) || (!environmentTemplate && sensitiveNames.test(name))
+}
+
+export function containsSensitiveCommandInput(value: string): boolean {
+  for (const match of value.matchAll(/(?:^|[/\s"'`=(:;,<>])(\.env(?:\.[\w.-]+)?)(?=$|[\s"'`;&|<>()])/gi)) {
+    if (isSensitivePath(match[1])) return true
+  }
+  if (/(?:^|[/\s"'`=(:;,<>])(?:id_(?:rsa|dsa|ecdsa|ed25519)(?!\.pub)|\.netrc|\.npmrc|\.pypirc|\.git-credentials|credentials(?:\.json)?|secrets?\.(?:json|ya?ml))(?=$|[\s"'`;&|<>()])/i.test(value)) return true
+  if (/(?:^|[/\s"'`=(:;,<>])[^\s"'`;&|<>()]+\.(?:pem|key|p12|pfx|jks|keystore|kdbx|keychain(?:-db)?|mobileprovision)(?=$|[\s"'`;&|<>()])/i.test(value)) return true
+  if (/(?:^|[/\s"'`=(:;,<>])id_(?:rsa|dsa|ecdsa|ed25519)\.pub(?=$|[\s"'`;&|<>()])/i.test(value)) return false
+  return /(?:^|\/)(?:\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|keychains)(?:\/|$)/i.test(value)
+}
+
+export function resolveAuthorizedPath(input: string, workspace: string, roots: string[], forWrite = false): string {
+  if (!input || input.includes('\0')) throw new Error('文件路径无效')
+  const candidate = path.resolve(workspace, input)
+  const allowedRoots = [...new Set([workspace, ...roots])].map((root) => normalizePath(root))
+  const normalizedCandidate = normalizePath(candidate)
+  if (isSensitivePath(candidate) || isSensitivePath(normalizedCandidate)) throw new Error('密钥、证书和凭证类敏感资源默认禁止访问')
+  if (!allowedRoots.some((root) => insideRoot(normalizedCandidate, root))) throw new Error('路径超出已授权工作区或符号链接指向未授权目录')
+  if (!forWrite && !fs.existsSync(candidate)) throw new Error('文件或目录不存在')
+  return candidate
+}
+
+export function redactSensitive(value: unknown): unknown {
+  if (typeof value === 'string') {
+    return value
+      .replace(/(?:api[_-]?key|authorization|token|password|secret)\s*[:=]\s*["']?[^\s,"']+/gi, '$1=[REDACTED]')
+      .replace(/\b(?:sk|ak|rk)_[A-Za-z0-9_-]{12,}\b/g, '[REDACTED]')
+      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[EMAIL]')
+  }
+  if (Array.isArray(value)) return value.map(redactSensitive)
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => {
+      if (/key|token|password|secret|authorization|env/i.test(key)) return [key, '[REDACTED]']
+      return [key, redactSensitive(item)]
+    }))
+  }
+  return value
+}

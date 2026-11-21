@@ -1,0 +1,57 @@
+# AI Mate Community Core — 双许可声明（Open Core）
+
+Copyright (c) 2026 AI Mate
+Author / Contact: wellijohn1991@gmail.com
+
+AI Mate Community Core（以下简称「本软件」）采用 **Open Core 双许可模式**。
+在继续使用、复制、修改或分发本软件之前，你必须从以下两种许可中**选择其一**并遵守其条款：
+
+1. **Apache License 2.0（开源许可，OSI 认可）**
+   - 适用于本仓库中按 Apache 2.0 发布的全部核心源码。
+   - 完整条款见同目录 [`LICENSE-APACHE`](./LICENSE-APACHE)。
+   - 你可以自由使用、修改、分发与私有化部署，但需保留版权与许可声明。
+
+2. **AI Mate 商业许可（Commercial License）**
+   - 适用于不希望受 Apache 2.0 约束、或需要企业级担保、SaaS/闭源分发、
+     增值能力与专属支持的场景。
+   - 完整条款见 [`LICENSE-COMMERCIAL`](./LICENSE-COMMERCIAL)。
+   - 申请与咨询：wellijohn1991@gmail.com。
+
+你只能在遵守所选许可全部条款的前提下使用本软件；未做出选择或不接受任一许可条款的，
+不得使用本软件。
+
+## 商标声明（重要）
+
+Apache License 2.0 **仅授权本软件的源代码著作权**，**不授予任何商标权**。
+
+- 「AI Mate」名称、文字标识、Logo、图标及相关品牌元素均为 AI Mate 的商标（trademark）。
+- 未经书面许可，你**不得**将「AI Mate」名称或 Logo 用于：
+  你修改/衍生版本的命名、产品宣传、市场推广、域名、社交媒体账号，
+  或任何可能造成来源混淆或暗示官方背书的用途。
+- 分发衍生版本时，你必须使用自己独立的产品名称与标识，并在显著位置声明：
+  「本产品基于 AI Mate Community Core 构建，与 AI Mate 官方无隶属或背书关系。」
+
+## 闭源插件与企业增值能力
+
+企业增值功能、商业化鉴权 / 授权（License）逻辑以**独立闭源插件**形式提供，
+**不包含在本开源仓库中**，亦不在 Apache 2.0 授权范围内。本仓库仅包含可独立运行的开源核心。
+
+## 第三方依赖
+
+本软件依赖的第三方组件均采用与 Apache 2.0 兼容的宽松许可（MIT / BSD / Apache-2.0 /
+ISC / MPL-2.0 等），其清单与许可见 [`NOTICE`](./NOTICE)。本软件不包含任何
+GPL / AGPL 等强 Copyleft 许可的依赖。
+
+---
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.

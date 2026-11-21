@@ -1,0 +1,134 @@
+/*
+ * Copyright (c) 2026 AI Mate
+ * Author: wellijohn1991@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * For commercial licensing, contact: wellijohn1991@gmail.com
+ * Note: "AI Mate" and logo are trademarks, not licensed by Apache 2.0.
+ */
+
+/* ============ 执行步骤（专业卡片化设计） ============ */
+.task-steps{
+  margin:0 0 20px 0;
+  padding:0;
+  border:1px solid #e9e4f2;
+  border-radius:12px;
+  background:linear-gradient(180deg,#fcfbff 0%,#f7f4fd 100%);
+  box-shadow:0 1px 2px rgba(86,66,140,.04),0 8px 24px -18px rgba(108,84,214,.35);
+  overflow:hidden;
+}
+.task-steps-title{
+  width:100%;display:flex;align-items:center;gap:8px;
+  margin:0;padding:11px 14px;
+  border:0;background:none;cursor:pointer;text-align:left;
+  border-bottom:1px solid transparent;
+}
+.task-steps.is-expanded .task-steps-title{border-bottom-color:#eee9f6}
+.task-steps-title:hover{background:rgba(108,84,214,.05)}
+.task-steps-title>svg{flex-shrink:0;color:#6c54d6}
+.task-steps-title strong{flex:1;color:#433a5c;font-size:12.5px;font-weight:650;letter-spacing:.2px}
+.task-steps-progress{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 9px;border-radius:999px;
+  color:#6c54d6;background:#ece5fb;font-size:10px;font-weight:600;
+}
+.task-steps-summary{padding:3px 9px;border-radius:999px;color:#9187a6;background:#f0ecf7;font-size:10px;font-weight:600}
+.task-steps-summary.has-failed{color:#c04857;background:#fdeaec}
+/* 标题右侧的最新一步提炼文案（超过 10 字由脚本截断为 …） */
+.task-steps-latest{
+  flex:0 1 auto;min-width:0;max-width:52%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:#9187a6;font-size:10px;font-weight:600;letter-spacing:.2px;
+}
+.task-steps.is-running .task-steps-latest{color:#6c54d6}
+
+/* 步骤时间线 */
+.task-step-list{margin:0;padding:8px 14px 10px;list-style:none}
+.task-steps.is-collapsed .task-step-list{display:none}
+.task-step{position:relative;display:flex;align-items:flex-start;gap:10px;padding:7px 0}
+.task-step:not(:last-child):before{
+  content:"";position:absolute;left:8px;top:24px;bottom:-5px;width:2px;
+  background:linear-gradient(180deg,#e3dbf5 0%,#efeaf9 100%);border-radius:2px;
+}
+.task-step-marker{
+  flex:0 0 18px;width:18px;height:18px;display:grid;place-items:center;
+  margin-top:1px;border-radius:50%;background:#fff;
+  border:1.5px solid #ddd4f1;z-index:1;
+  box-shadow:0 1px 3px rgba(86,66,140,.12);
+}
+.task-step-completed .task-step-marker{border-color:#37916d;background:#e8f6ef}
+.task-step-running .task-step-marker{border-color:#6c54d6;background:#fff;box-shadow:0 0 0 3px rgba(108,84,214,.14)}
+.task-step-failed .task-step-marker{border-color:#c95862;background:#fdecee}
+.step-icon-done{color:#2f8a66}
+.step-icon-failed{color:#c95862}
+.step-icon-running{color:#6f5bd3}
+
+.task-step-body{flex:1;min-width:0}
+.task-step-header{
+  display:flex;align-items:center;gap:7px;width:100%;padding:4px 8px;
+  background:none;border:0;border-radius:8px;text-align:left;cursor:pointer;color:inherit;
+  transition:background .15s ease;
+}
+.task-step-header:hover{background:#f1ecfb}
+.task-step-header.static{cursor:default}
+.task-step-header.static:hover{background:transparent}
+.task-step-header>svg:first-child{flex-shrink:0;color:#a99cc0}
+.task-step-title{
+  flex:1;min-width:0;color:#4f4663;font-size:11.5px;font-weight:550;line-height:1.55;
+  overflow-wrap:anywhere;
+}
+.task-step-completed .task-step-title{color:#57506a}
+.task-step-live{
+  flex-shrink:0;padding:2px 8px;border-radius:999px;
+  color:#6c54d6;background:#ece5fb;font-size:9px;font-weight:650;
+}
+.task-step-failed .task-step-live{color:#c04857;background:#fdeaec}
+.task-step-chevron-hint{
+  flex-shrink:0;color:#a99cc0;font-size:9px;font-weight:500;opacity:0;transition:opacity .15s;
+}
+.task-step-header:hover .task-step-chevron-hint{opacity:1}
+
+/* 折叠详情 */
+.task-step-detail{
+  margin:6px 0 2px 0;padding:10px 12px;border-radius:10px;
+  background:#fff;border:1px solid #efeaf7;
+  box-shadow:0 1px 2px rgba(86,66,140,.05);
+  animation:stepDetailIn .18s ease;
+}
+@keyframes stepDetailIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
+.task-step-detail>p{
+  margin:0;color:#7d7392;font-family:"SFMono-Regular",ui-monospace,monospace;
+  font-size:10px;line-height:1.7;white-space:pre-wrap;word-break:break-word;
+  max-height:220px;overflow-y:auto;
+}
+.task-step-agent{
+  display:inline-block;margin-bottom:8px;padding:2px 8px;border-radius:999px;
+  color:#7b65dc;background:#f0ebfc;font-size:9.5px;font-weight:600;
+}
+
+/* ============ 工具调用日志（工具名 / 入参 / 返回） ============ */
+.tool-trace{display:flex;flex-direction:column;gap:9px}
+.tool-trace-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.tool-trace-label{display:inline-flex;align-items:center;gap:4px;color:#9187a6;font-size:9.5px;font-weight:600}
+.tool-trace-label svg{color:#a99cc0}
+.tool-trace-name{
+  padding:2px 8px;border-radius:6px;color:#5b46c4;background:#f0ebfc;
+  font-family:"SFMono-Regular",ui-monospace,monospace;font-size:10.5px;font-weight:600;
+}
+.tool-trace-duration{margin-left:auto;color:#a99cc0;font-size:9px;font-variant-numeric:tabular-nums}
+.tool-trace-block{display:flex;flex-direction:column;gap:4px}
+.tool-trace-caption{display:inline-flex;align-items:center;gap:4px;color:#9a8fb0;font-size:9px;font-weight:600;letter-spacing:.3px}
+.tool-trace-code{
+  margin:0;padding:8px 10px;border-radius:8px;border:1px solid #f0ecf6;
+  font-family:"SFMono-Regular",ui-monospace,monospace;font-size:9.5px;line-height:1.65;
+  white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto;
+}
+.tool-trace-code.input{color:#4f4663;background:#faf8fe}
+.tool-trace-code.output{color:#55605a;background:#f7fbf9;border-color:#e3f0e9}
+.task-step-failed .tool-trace-code.output{color:#a14852;background:#fdf6f7;border-color:#f6e2e4}
+
+.task-steps-foot{
+  display:flex;align-items:center;gap:6px;margin:0;padding:10px 14px;
+  border-top:1px solid #eee9f6;color:#a89eb8;font-size:9.5px;
+}
+.task-steps-foot svg{flex-shrink:0;color:#b3a7d6}

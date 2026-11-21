@@ -1,0 +1,341 @@
+/*
+ * Copyright (c) 2026 AI Mate
+ * Author: wellijohn1991@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * For commercial licensing, contact: wellijohn1991@gmail.com
+ * Note: "AI Mate" and logo are trademarks, not licensed by Apache 2.0.
+ */
+
+import { useEffect, useState } from 'react'
+import { Bot, Check, Cloud, Cpu, ExternalLink, KeyRound, LoaderCircle, Network, PlugZap, Plus, RefreshCw, Trash2, X, Zap } from 'lucide-react'
+import type { ProviderDraft, ProviderHealth, ProviderProfile, ProviderTemplate, ProviderModel, ProviderKind } from '@shared/types'
+import { isKeylessAllowed } from '@shared/provider-types'
+import { Modal } from './ui'
+
+interface Props {
+  notify: (message: string, error?: boolean) => void
+  /** 数据变化后通知外层刷新 bootstrap。 */
+  onChanged: (providers: ProviderProfile[], activeId?: string) => void
+}
+
+interface EditorState {
+  editingId?: string
+  kind: ProviderTemplate['kind']
+  name: string
+  baseURL: string
+  apiKey: string
+  clearApiKey: boolean
+  modelsText: string
+  activeModelId: string
+  temperature: number
+  maxTokens: number
+}
+
+const KIND_ICON: Record<ProviderKind, typeof Bot> = {
+  dashscope: Cloud,
+  volcengine: Zap,
+  deepseek: Bot,
+  ollama: Cpu,
+  gateway: Network,
+  'openai-compatible': PlugZap,
+}
+
+function blankEditor(template: ProviderTemplate): EditorState {
+  return {
+    kind: template.kind,
+    name: template.name,
+    baseURL: template.baseURL,
+    apiKey: '',
+    clearApiKey: false,
+    modelsText: template.suggestedModels.map((m) => m.id).join('\n'),
+    activeModelId: template.suggestedModels[0]?.id || '',
+    temperature: 0.3,
+    maxTokens: 4096,
+  }
+}
+
+export default function ProviderPanel({ notify, onChanged }: Props) {
+  const [providers, setProviders] = useState<ProviderProfile[]>([])
+  const [templates, setTemplates] = useState<ProviderTemplate[]>([])
+  const [activeId, setActiveId] = useState<string | undefined>()
+  const [editor, setEditor] = useState<EditorState | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<ProviderProfile | null>(null)
+  const [testing, setTesting] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [fetching, setFetching] = useState(false)
+  const [health, setHealth] = useState<Record<string, ProviderHealth>>({})
+
+  const refresh = async () => {
+    const [list, active, tpls] = await Promise.all([
+      window.desktop.listProviders(),
+      window.desktop.activeProvider(),
+      window.desktop.providerTemplates(),
+    ])
+    setProviders(list)
+    setActiveId(active?.id)
+    setTemplates(tpls)
+    onChanged(list, active?.id)
+  }
+
+  useEffect(() => {
+    let mounted = true
+    void (async () => {
+      const [list, active, tpls] = await Promise.all([
+        window.desktop.listProviders(),
+        window.desktop.activeProvider(),
+        window.desktop.providerTemplates(),
+      ])
+      if (!mounted) return
+      setProviders(list)
+      setActiveId(active?.id)
+      setTemplates(tpls)
+      onChanged(list, active?.id)
+    })()
+    return () => { mounted = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const templateOf = (kind: ProviderTemplate['kind']) => templates.find((t) => t.kind === kind) || templates[0]
+
+  const startCreate = (template: ProviderTemplate) => setEditor(blankEditor(template))
+
+  const startEdit = (profile: ProviderProfile) => setEditor({
+    editingId: profile.id,
+    kind: profile.kind,
+    name: profile.name,
+    baseURL: profile.baseURL,
+    apiKey: '',
+    clearApiKey: false,
+    modelsText: profile.models.map((m) => m.id).join('\n'),
+    activeModelId: profile.activeModelId || profile.models[0]?.id || '',
+    temperature: profile.temperature,
+    maxTokens: profile.maxTokens,
+  })
+
+  const parseModels = (text: string): ProviderModel[] => text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((id) => ({ id, label: id, supportsToolCalls: true }))
+
+  const buildDraft = (state: EditorState): ProviderDraft => ({
+    id: state.editingId,
+    name: state.name.trim(),
+    kind: state.kind,
+    baseURL: state.baseURL.trim(),
+    apiKey: state.apiKey.trim() || undefined,
+    clearApiKey: state.clearApiKey,
+    models: parseModels(state.modelsText),
+    activeModelId: state.activeModelId || parseModels(state.modelsText)[0]?.id,
+    temperature: state.temperature,
+    maxTokens: state.maxTokens,
+  })
+
+  const validate = (state: EditorState): string | null => {
+    if (!state.name.trim()) return '请填写服务名称'
+    if (!/^https?:\/\//.test(state.baseURL.trim())) return '服务地址需以 http:// 或 https:// 开头'
+    const models = parseModels(state.modelsText)
+    if (!models.length) return '至少填写一个模型名'
+    const needKey = !isKeylessAllowed(state.kind, state.baseURL)
+    const existing = state.editingId ? providers.find((p) => p.id === state.editingId) : undefined
+    const willHaveKey = state.clearApiKey ? false : (state.apiKey.trim() ? true : Boolean(existing?.hasApiKey))
+    if (needKey && !willHaveKey) return '该云端服务需要 API Key，请填写（本地 Ollama / 本机网关可留空）'
+    return null
+  }
+
+  const runTest = async (state: EditorState) => {
+    const error = validate(state)
+    if (error) { notify(error, true); return }
+    const models = parseModels(state.modelsText)
+    setTesting(true)
+    try {
+      const result = await window.desktop.testProvider({
+        name: state.name,
+        kind: state.kind,
+        baseURL: state.baseURL.trim(),
+        model: state.activeModelId || models[0].id,
+        apiKey: state.apiKey.trim() || undefined,
+      })
+      notify(result.success ? `连通性正常 · 延迟 ${result.latency}ms` : (result.message || '连接失败'), !result.success)
+    } catch (e) {
+      notify(String(e), true)
+    } finally { setTesting(false) }
+  }
+
+  const save = async () => {
+    if (!editor) return
+    const error = validate(editor)
+    if (error) { notify(error, true); return }
+    setSaving(true)
+    try {
+      const draft = buildDraft(editor)
+      const saved = editor.editingId
+        ? await window.desktop.updateProvider(editor.editingId, draft)
+        : await window.desktop.createProvider(draft)
+      const currentActive = await window.desktop.activeProvider()
+      if (!currentActive) await window.desktop.setActiveProvider(saved.id)
+      setEditor(null)
+      notify('模型服务已保存')
+      await refresh()
+    } catch (e) {
+      notify(String(e), true)
+    } finally { setSaving(false) }
+  }
+
+  const remove = async (profile: ProviderProfile) => {
+    try {
+      const result = await window.desktop.deleteProvider(profile.id)
+      setProviders(result.providers)
+      setActiveId(result.active?.id)
+      onChanged(result.providers, result.active?.id)
+      setConfirmDelete(null)
+      notify('模型服务已删除')
+    } catch (e) { notify(String(e), true) }
+  }
+
+  const activate = async (profile: ProviderProfile) => {
+    try {
+      await window.desktop.setActiveProvider(profile.id)
+      setActiveId(profile.id)
+      notify(`已切换到「${profile.name}」`)
+      await refresh()
+    } catch (e) { notify(String(e), true) }
+  }
+
+  const fetchModels = async () => {
+    if (!editor) return
+    setFetching(true)
+    try {
+      const result = await window.desktop.fetchProviderModels({ baseURL: editor.baseURL.trim(), apiKey: editor.apiKey.trim() || undefined })
+      if (result.supported && result.models.length) {
+        const ids = result.models.map((m) => m.id)
+        setEditor({ ...editor, modelsText: ids.join('\n'), activeModelId: ids[0] })
+        notify(`已拉取 ${ids.length} 个模型`)
+      } else {
+        notify(result.message || '该服务不支持模型清单接口，请手动填写模型名', true)
+      }
+    } catch (e) {
+      notify(String(e), true)
+    } finally { setFetching(false) }
+  }
+
+  const probe = async (profile: ProviderProfile) => {
+    try {
+      const result = await window.desktop.probeProvider(profile.id)
+      setHealth((current) => ({ ...current, [profile.id]: result }))
+      notify(result.ok ? `「${profile.name}」可用 · ${result.latencyMs}ms` : `「${profile.name}」不可用：${result.message}`, !result.ok)
+    } catch (e) { notify(String(e), true) }
+  }
+
+  return <div className="provider-panel">
+    <div className="provider-panel-header">
+      <h2>模型服务</h2>
+      <p>配置阿里云百炼、火山方舟、DeepSeek、本地 Ollama 或自托管网关。Key 经系统密钥箱加密保存在本机，无后台也能独立运行。</p>
+    </div>
+
+    <div className="provider-template-grid">
+      {templates.map((tpl) => {
+        const Icon = KIND_ICON[tpl.kind]
+        return <button type="button" className={`provider-template-card tpl-${tpl.kind}`} key={tpl.kind} onClick={() => startCreate(tpl)}>
+          <span className="provider-template-icon"><Icon size={19} /></span>
+          <strong>{tpl.name}</strong>
+          <small className={tpl.requiresApiKey ? 'needs-key' : 'keyless'}>{tpl.requiresApiKey ? '需要 API Key' : '可免 Key'}</small>
+        </button>
+      })}
+    </div>
+
+    <div className="provider-list">
+      {providers.length === 0 && <div className="provider-empty">尚未配置模型服务。点击上方卡片添加一个，即可开始对话。</div>}
+      {providers.map((profile) => {
+        const h = health[profile.id]
+        const isActive = profile.id === activeId
+        const Icon = KIND_ICON[profile.kind]
+        return <div className={`provider-item ${isActive ? 'active' : ''}`} key={profile.id}>
+          <div className="provider-item-main">
+            <div className="provider-item-title">
+              <span className="provider-template-icon tpl-icon-sm" style={{ width: 30, height: 30 }}><Icon size={15} /></span>
+              <strong>{profile.name}</strong>
+              {isActive && <span className="provider-active-badge"><Check size={11} />使用中</span>}
+              <span className="provider-kind">{profile.kind}</span>
+              {profile.hasApiKey ? <span className="key-badge"><KeyRound size={10} />Key 已保存</span> : <span className="key-badge keyless">免 Key</span>}
+            </div>
+            <code className="provider-baseurl">{profile.baseURL}</code>
+            <div className="provider-models">{profile.models.map((m) => (
+              <button key={m.id} className={`provider-model-chip ${m.id === (profile.activeModelId || profile.models[0]?.id) ? 'selected' : ''}`} onClick={() => { void window.desktop.setActiveModel(profile.id, m.id).then(refresh) }}>{m.id}</button>
+            ))}</div>
+            {h && <small className={`provider-health ${h.ok ? 'ok' : 'bad'}`}>{h.ok ? `可用 · ${h.latencyMs}ms` : `不可用：${h.message}`}</small>}
+          </div>
+          <div className="provider-item-actions">
+            {!isActive && <button className="secondary-button small" onClick={() => void activate(profile)}>设为使用</button>}
+            <button className="secondary-button small" onClick={() => void probe(profile)}><PlugZap size={13} />检测</button>
+            <button className="secondary-button small" onClick={() => startEdit(profile)}>编辑</button>
+            <button className="icon-button danger" title="删除" onClick={() => setConfirmDelete(profile)}><Trash2 size={15} /></button>
+          </div>
+        </div>
+      })}
+    </div>
+
+    {editor && (
+      <Modal wide title={editor.editingId ? '编辑模型服务' : `新增 · ${templateOf(editor.kind).name}`} subtitle="OpenAI 兼容端点；API Key 仅保存在本机密钥箱。" onClose={() => setEditor(null)}>
+        <div className="provider-editor-sub">
+          <div className="form-field">
+            <label>服务名称</label>
+            <input value={editor.name} onChange={(e) => setEditor({ ...editor, name: e.target.value })} placeholder="我的百炼" />
+          </div>
+          <div className="form-field">
+            <label>服务地址（OpenAI 兼容 Base URL）</label>
+            <input value={editor.baseURL} onChange={(e) => setEditor({ ...editor, baseURL: e.target.value })} />
+          </div>
+          <div className="form-field">
+            <label>API Key {editor.editingId && !editor.clearApiKey && <span className="saved-label">已保存，留空则不修改</span>}</label>
+            <div className="secret-input">
+              <KeyRound size={15} />
+              <input type="password" autoComplete="off" value={editor.apiKey} onChange={(e) => setEditor({ ...editor, apiKey: e.target.value, clearApiKey: false })} placeholder={isKeylessAllowed(editor.kind, editor.baseURL) ? '本地服务可留空' : 'sk-...'} />
+              {editor.editingId && <button title="清除已保存 Key" onClick={() => setEditor({ ...editor, clearApiKey: true, apiKey: '' })}><X size={14} /></button>}
+            </div>
+            {templateOf(editor.kind)?.docsUrl && <a className="docs-link" href={templateOf(editor.kind).docsUrl} target="_blank" rel="noreferrer"><ExternalLink size={11} />如何获取 API Key？</a>}
+          </div>
+          <div className="form-field">
+            <label>模型名 / 接入点 ID（每行一个）</label>
+            <textarea rows={4} value={editor.modelsText} onChange={(e) => setEditor({ ...editor, modelsText: e.target.value })} placeholder={'qwen-plus\nqwen-max'} />
+            <div className="provider-fetch-row">
+              <button type="button" className="secondary-button small" disabled={fetching} onClick={() => void fetchModels()}>{fetching ? <LoaderCircle size={13} className="spin" /> : <RefreshCw size={13} />}拉取模型清单</button>
+              <small>不支持 /models 接口的服务请手动填写</small>
+            </div>
+          </div>
+          <div className="form-field">
+            <label>当前使用模型</label>
+            <select value={editor.activeModelId} onChange={(e) => setEditor({ ...editor, activeModelId: e.target.value })}>
+              {parseModels(editor.modelsText).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          </div>
+          <div className="form-grid compact-grid">
+            <div className="form-field"><label>temperature</label><input type="number" step="0.1" min="0" max="2" value={editor.temperature} onChange={(e) => setEditor({ ...editor, temperature: Number(e.target.value) })} /></div>
+            <div className="form-field"><label>max_tokens</label><input type="number" min="1" value={editor.maxTokens} onChange={(e) => setEditor({ ...editor, maxTokens: Number(e.target.value) })} /></div>
+          </div>
+          <p className="provider-template-help">{templateOf(editor.kind)?.help}</p>
+          <div className="provider-editor-actions">
+            <button className="secondary-button" disabled={testing} onClick={() => void runTest(editor)}>{testing ? <LoaderCircle size={15} className="spin" /> : <PlugZap size={15} />}测试连接</button>
+            <div>
+              <button className="secondary-button" onClick={() => setEditor(null)}>取消</button>
+              <button className="primary-button" disabled={saving} onClick={() => void save()}>{saving ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />}保存</button>
+            </div>
+          </div>
+        </div>
+      </Modal>
+    )}
+
+    {confirmDelete && (
+      <Modal title="删除模型服务" onClose={() => setConfirmDelete(null)}>
+        <div className="provider-confirm-body">
+          <p>确定删除模型服务「<strong style={{ color: 'var(--text-strong)' }}>{confirmDelete.name}</strong>」？本地保存的 API Key 也会一并清除，该操作不可撤销。</p>
+          <div className="provider-confirm-actions">
+            <button className="secondary-button" onClick={() => setConfirmDelete(null)}>取消</button>
+            <button className="danger-button" onClick={() => void remove(confirmDelete)}><Trash2 size={15} />确认删除</button>
+          </div>
+        </div>
+      </Modal>
+    )}
+  </div>
+}

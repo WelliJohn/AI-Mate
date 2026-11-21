@@ -1,0 +1,47 @@
+name: License Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  client-licenses:
+    name: Reject copyleft (GPL/AGPL/SSPL) dependencies
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-mate-mac
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ai-mate-mac/package-lock.json
+      - run: npm ci
+      # jszip 为 (MIT OR GPL-3.0) 双许可，项目明确选择 MIT 分支，故在此白名单豁免；
+      # 其余任何 GPL/AGPL/LGPL/SSPL 许可都会使检查失败。
+      - name: Scan dependency licenses
+        run: |
+          set -euo pipefail
+          npx --yes license-checker-rseidelsohn@latest --production --json > licenses.json
+          node - <<'NODE'
+          const fs = require('fs')
+          const data = JSON.parse(fs.readFileSync('licenses.json', 'utf8'))
+          const banned = /GPL|AGPL|LGPL|SSPL|Commons Clause|Elastic License/i
+          const allowList = new Set(['jszip@3.10.2']) // dual-licensed, MIT branch elected
+          const violations = []
+          for (const [pkg, meta] of Object.entries(data)) {
+            const licenses = [].concat(meta.licenses || [])
+            const joined = licenses.join(',')
+            if (banned.test(joined) && !allowList.has(pkg)) {
+              violations.push(`${pkg} -> ${joined}`)
+            }
+          }
+          if (violations.length) {
+            console.error('Found disallowed copyleft dependencies:\n' + violations.join('\n'))
+            process.exit(1)
+          }
+          console.log('License check passed, no strong-copyleft runtime dependencies.')
+          NODE
