@@ -99,6 +99,24 @@ jobs:
           git commit -m "diag: capture electron-builder publish debug log" || echo "nothing to commit"
           git push origin diag-output --force 2>&1 | tail -3
 
+      - name: Probe GitHubPublisher releaseType resolution
+        run: |
+          cat > diag-output/publisher-probe.cjs <<'EOF'
+          const { GitHubPublisher } = require("electron-publish/out/gitHubPublisher.js");
+          const pkg = require("./package.json");
+          // 复刻 CI 中 electron-builder 解析出的 publishConfig
+          const winPublish = pkg.build.win.publish[0];
+          const macPublish = pkg.build.mac.publish[0];
+          for (const [name, cfg] of [["win", winPublish], ["mac", macPublish]]) {
+            const info = { provider: "github", token: "__test__", ...cfg, owner: "WelliJohn", repo: "AI-Mate" };
+            const p = new GitHubPublisher({ cancellationToken: { onCancel: () => {} } }, info, "1.0.0", { publish: "always" }, null, null);
+            console.log(name, "raw publishConfig =", JSON.stringify(cfg));
+            console.log(name, "resolved releaseType =", p.releaseType, "| tag =", p.tag);
+          }
+          EOF
+          node diag-output/publisher-probe.cjs > diag-output/publisher-probe.txt 2>&1 || true
+          cat diag-output/publisher-probe.txt
+
       - name: Check whether a release was created
         run: |
           curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
@@ -122,7 +140,7 @@ jobs:
           git config user.name "diag-bot"
           git config user.email "diag-bot@users.noreply.github.com"
           git checkout -B diag-output
-          git add ai-mate-mac/diag-output/releases.json ai-mate-mac/diag-output/release-453637469.json
+          git add ai-mate-mac/diag-output/releases.json ai-mate-mac/diag-output/release-453637469.json ai-mate-mac/diag-output/publisher-probe.txt
           git commit -m "diag: capture authenticated release status" || echo "nothing to commit"
           git push origin diag-output --force 2>&1 | tail -2
 
