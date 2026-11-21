@@ -4,6 +4,9 @@ name: Diag Release Token
 # 验证完毕后删除本文件。手动触发（workflow_dispatch），不随 tag 自动运行。
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - 'diag-*'
 
 permissions:
   contents: write
