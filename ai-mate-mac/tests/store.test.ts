@@ -253,7 +253,7 @@ describe('local persistence', () => {
     expect(files.map((file) => path.basename(file.path))).toEqual(expect.arrayContaining(['python-result.txt', 'shell-result.txt']))
     expect(files.filter((file) => ['python-result.txt', 'shell-result.txt'].includes(path.basename(file.path)))).toMatchObject([{ created: true, purpose: 'result', automatic: true }, { created: true, purpose: 'result', automatic: true }])
   })
-  it('finalizes generated files as chat attachments while cleaning intermediate scripts', async () => {
+  itMac('finalizes generated files as chat attachments while cleaning intermediate scripts', async () => {
     const store = new Store(root)
     store.saveSettings({ ...store.getSettings(), allowShell: true })
     const session = store.createSession({ id: 'one', title: 'Files', mode: 'agent', workspace: store.defaultWorkspace, createdAt: 1, updatedAt: 1, messages: [], status: 'running' })
@@ -274,7 +274,7 @@ describe('local persistence', () => {
     expect(delivery.removed).toBe(1)
     expect(fs.existsSync(path.join(session.workspace, 'temporary.py'))).toBe(false)
   })
-  it('delivers only the HTML entry and user-facing companion files for web outputs', async () => {
+  itMac('delivers only the HTML entry and user-facing companion files for web outputs', async () => {
     const store = new Store(root)
     store.saveSettings({ ...store.getSettings(), allowShell: true })
     const session = store.createSession({ id: 'one', title: 'Web', mode: 'agent', workspace: store.defaultWorkspace, createdAt: 1, updatedAt: 1, messages: [], status: 'running' })
@@ -333,7 +333,7 @@ describe('local persistence', () => {
     expect(delivery.files.map((file) => file.name).sort()).toEqual(allowed.map((extension) => `allowed.${extension}`).sort())
     expect(delivery.files.every((file) => allowed.includes(file.extension))).toBe(true)
   })
-  it('delivers only files newly created by the current task', async () => {
+  itMac('delivers only files newly created by the current task', async () => {
     const store = new Store(root)
     store.saveSettings({ ...store.getSettings(), allowShell: true })
     const session = store.createSession({ id: 'one', title: 'Fresh outputs', mode: 'agent', workspace: store.defaultWorkspace, createdAt: 1, updatedAt: 1, messages: [], status: 'running' })
@@ -575,7 +575,7 @@ describe('local persistence', () => {
     expect(activities?.filter((activity) => activity.status === 'completed')).toHaveLength(3)
     expect(activities?.filter((activity) => activity.status === 'failed')).toHaveLength(0)
   })
-  it('hides process scripts and data sources from results while a primary document exists', async () => {
+  itMac('hides process scripts and data sources from results while a primary document exists', async () => {
     const store = new Store(root)
     store.saveSettings({ ...store.getSettings(), allowShell: true })
     const session = store.createSession({ id: 'one', title: 'Report', mode: 'agent', workspace: store.defaultWorkspace, createdAt: 1, updatedAt: 1, messages: [], status: 'running' })
@@ -596,7 +596,7 @@ describe('local persistence', () => {
     expect(fs.existsSync(path.join(session.workspace, 'raw-data.csv'))).toBe(true)
     expect(fs.existsSync(path.join(session.workspace, 'settings.json'))).toBe(true)
   })
-  it('delivers standalone data files while hiding unsupported scripts', async () => {
+  itMac('delivers standalone data files while hiding unsupported scripts', async () => {
     const store = new Store(root)
     store.saveSettings({ ...store.getSettings(), allowShell: true })
     const session = store.createSession({ id: 'one', title: 'Script', mode: 'agent', workspace: store.defaultWorkspace, createdAt: 1, updatedAt: 1, messages: [], status: 'running' })

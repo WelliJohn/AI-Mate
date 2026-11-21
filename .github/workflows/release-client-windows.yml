@@ -52,8 +52,17 @@ jobs:
         run: if (!(Test-Path resources/icon.ico)) { npm run make:ico }
         shell: pwsh
 
-      - name: Lint & type check & unit tests
-        run: npm run check
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
 
       - name: Build & publish (tag push)
         if: github.event_name == 'push'
