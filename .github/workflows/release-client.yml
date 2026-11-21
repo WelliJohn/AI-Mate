@@ -1,10 +1,14 @@
 name: Release Client
 
 # 发布流程：
-#   1. 维护者在 ai-mate-mac/package.json 提升版本号（遵循 semver，如 6.0.1-share）
-#   2. 提交并打 tag：git tag v6.0.1-share && git push origin v6.0.1-share
-#   3. 本工作流在 macOS 上分别构建 arm64 / x64 的 dmg + zip，
+#   1. 维护者在 ai-mate-mac/package.json 提升版本号（遵循 semver，如 1.0.1）
+#   2. 提交并打 tag：git tag v1.0.1 && git push origin v1.0.1
+#   3. 本工作流在 macOS 上【同一 job 内顺序】构建 arm64 / x64 的 dmg + zip，
 #      electron-builder 自动创建 GitHub Release 并上传 latest-mac.yml（供应用内 electron-updater 检测）。
+#
+# 重要：不能用 matrix 并行构建两个架构。并行 job 同时向同一个 GitHub Release 上传会竞态，
+# 后完成的 job 用自身资产清单覆盖 release，删掉其他架构主文件（只残留 blockmap），
+# latest-mac.yml 也只剩最后一个架构。单 job 串行时 electron-builder 增量上传，资产完整累加。
 on:
   push:
     tags:
@@ -15,9 +19,7 @@ on:
 permissions:
   contents: write
 
-# 同一 tag 的 arm64 / x64 矩阵 job 都会向同一个 GitHub Release 上传资产。GitHub Release
-# 并发上传存在竞态：后完成的 job 会用自己的资产清单覆盖 release，删掉其他架构已上传的主文件
-# （只残留 blockmap）。group 不区分 matrix.arch，使两个架构 job 串行发布，杜绝竞态。
+# 同一 tag 重复触发时串行，避免不同 run 之间也产生发布竞态。
 concurrency:
   group: release-mac-${{ github.ref }}
   cancel-in-progress: false
@@ -28,16 +30,8 @@ defaults:
 
 jobs:
   release:
-    name: Build & Publish (${{ matrix.arch }})
+    name: Build & Publish (arm64 + x64)
     runs-on: macos-15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: arm64
-            chip: Apple Silicon (M 系列)
-          - arch: x64
-            chip: Intel
     env:
       # 使用国内镜像加速 Electron / electron-builder 二进制下载，规避网络超时。
       ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
@@ -58,17 +52,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build arm64 & publish
-        if: github.event_name == 'push' && matrix.arch == 'arm64'
-        run: npm run build && npx electron-builder --mac dmg zip --arm64 --publish always
+      - name: Build
+        run: npm run build
 
-      - name: Build x64 & publish
-        if: github.event_name == 'push' && matrix.arch == 'x64'
-        run: npm run build && npx electron-builder --mac dmg zip --x64 --publish always
+      - name: Build & publish arm64 (tag push)
+        if: github.event_name == 'push'
+        run: npx electron-builder --mac dmg zip --arm64 --publish always
+
+      - name: Build & publish x64 (tag push)
+        if: github.event_name == 'push'
+        run: npx electron-builder --mac dmg zip --x64 --publish always
 
       - name: Build without publish (manual dispatch)
         if: github.event_name == 'workflow_dispatch'
-        run: npm run build && npx electron-builder --mac dmg zip ${{ matrix.arch == 'arm64' && '--arm64' || '--x64' }}
+        run: npx electron-builder --mac dmg zip --arm64 && npx electron-builder --mac dmg zip --x64
 
       - name: Verify release manifest & checksums
         if: github.event_name == 'workflow_dispatch'
@@ -78,7 +75,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: ai-mate-${{ matrix.arch }}
+          name: ai-mate-mac
           path: |
             ai-mate-mac/release/*.dmg
             ai-mate-mac/release/*.zip

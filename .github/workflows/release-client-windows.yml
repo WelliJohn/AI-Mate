@@ -3,8 +3,12 @@ name: Release Client (Windows)
 # Windows 发布流程（与 macOS 的 release-client.yml 共用同一 tag 触发，产物汇总到同一个 GitHub Release）：
 #   1. 在 ai-mate-mac/package.json 提升版本号
 #   2. git tag v<版本> && git push origin v<版本>
-#   3. 本工作流在 windows-latest 上构建 x64 NSIS 安装包、portable 绿色版与 arm64 安装包，
+#   3. 本工作流在 windows-latest 上顺序构建 x64 NSIS 安装包、portable 绿色版与 arm64 安装包，
 #      electron-builder 自动上传到对应 Release，并生成 latest.yml 供 electron-updater 检测。
+#
+# 重要：必须在【同一个 job 内顺序】构建各架构，不能用 matrix 并行。多个并行 job 同时向同一个
+# GitHub Release 上传会触发竞态——后完成的 job 用自身资产清单覆盖 release，删掉其他架构的主文件
+# （只残留 blockmap）。单 job 串行时 electron-builder 增量上传，资产会完整累加。
 on:
   push:
     tags:
@@ -14,9 +18,7 @@ on:
 permissions:
   contents: write
 
-# 关键：x64 / arm64 矩阵 job 都会向同一个 GitHub Release 上传资产。GitHub Release 的
-# 并发上传存在竞态——后完成的 job 会用自己的资产清单覆盖 release，导致其他架构的主文件
-# 被删除（只残留 blockmap）。这里让同一 tag 的所有 Windows 发布 job 串行执行，杜绝竞态。
+# 同一 tag 重复触发时串行，避免不同 run 之间也产生发布竞态。
 concurrency:
   group: release-windows-${{ github.ref }}
   cancel-in-progress: false
@@ -27,16 +29,8 @@ defaults:
 
 jobs:
   release-windows:
-    name: Build & Publish Windows (${{ matrix.arch }})
+    name: Build & Publish Windows (x64 + arm64)
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x64
-            targets: 'nsis portable'
-          - arch: arm64
-            targets: 'nsis'
     env:
       # electron-builder 依据 GH_TOKEN 自动发布到当前仓库的 GitHub Releases。
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -71,13 +65,17 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Build & publish (tag push)
+      - name: Build & publish x64 (NSIS + portable)
         if: github.event_name == 'push'
-        run: npx electron-builder --win ${{ matrix.targets }} --${{ matrix.arch }} --publish always
+        run: npx electron-builder --win nsis portable --x64 --publish always
+
+      - name: Build & publish arm64 (NSIS)
+        if: github.event_name == 'push'
+        run: npx electron-builder --win nsis --arm64 --publish always
 
       - name: Build without publish (manual dispatch)
         if: github.event_name == 'workflow_dispatch'
-        run: npx electron-builder --win ${{ matrix.targets }} --${{ matrix.arch }} --publish never
+        run: npx electron-builder --win nsis portable --x64 && npx electron-builder --win nsis --arm64
 
       - name: Verify release manifest & checksums (manual dispatch)
         if: github.event_name == 'workflow_dispatch'
@@ -87,7 +85,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: ai-mate-windows-${{ matrix.arch }}
+          name: ai-mate-windows
           path: |
             ai-mate-mac/release/*.exe
             ai-mate-mac/release/latest.yml
