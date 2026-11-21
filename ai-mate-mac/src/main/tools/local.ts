@@ -259,6 +259,18 @@ export function isHighRiskShellCommand(command: string): boolean {
     /\b(?:nmap|masscan|zmap|arp-scan|nuclei|nikto)\b/i,
     /\bnc\s+-[a-z]*[zl]/i,
     /(?:^|[;&|]\s*)(?:launchctl|chmod\s+[0-7]{4}000|chown)\b/i,
+    // Windows / PowerShell 高危动作：提权、注册表/服务/计划任务篡改、格式化与卷删除、
+    // 执行策略绕过、脚本下载执行（IEX(New-Object Net.WebClient)...）、强制递归删除。
+    /\b(?:Remove-Item|rm|del|erase)\b[^\n;|]*(?:-Recurse|-r\b)[^\n;|]*(?:-Force|-f\b)/i,
+    /\b(?:Format-Volume|Clear-Disk|Remove-Partition|diskpart|format)\b/i,
+    /\b(?:Set-ExecutionPolicy|Bypass)\b/i,
+    /\b(?:Invoke-Expression|iex)\b[^\n;|]*\b(?:DownloadString|WebClient|Invoke-WebRequest|curl|wget)\b/i,
+    /\b(?:New-Service|Set-Service|Register-ScheduledTask)\b/i,
+    /\bsc\.exe\s+(?:create|config)\b/i,
+    /\bschtasks\s+\/(?:create|change)\b/i,
+    /\b(?:reg(?:\.exe)?\s+(?:add|delete|import)|Set-ItemProperty)\b[^\n;|]*(?:Run|Winlogon)/i,
+    /\b(?:Stop-Computer|Restart-Computer|shutdown\.exe)\b/i,
+    /\b(?:netsh\s+advfirewall|Set-NetFirewallProfile|Disable-NetAdapter)\b/i,
   ]
   return forbidden.some((pattern) => pattern.test(command))
 }

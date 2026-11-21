@@ -118,7 +118,15 @@ function outsideCommandPaths(session: Session, call: ModelToolCall, roots: strin
     .filter((candidate) => !roots.some((root) => insideRoot(candidate, normalizePath(root))))
 }
 
-const systemTemporaryRoots = ['/tmp', '/var/tmp'].map((root) => normalizePath(root))
+const posixTemporaryRoots = ['/tmp', '/var/tmp'].map((root) => normalizePath(root))
+// Windows 的系统临时目录通常为 C:\Users\<用户>\AppData\Local\Temp（由 TEMP/TMP 给出），
+// 同时纳入规范化后的环境变量路径，保证跨平台临时文件豁免一致。
+const windowsTemporaryRoots = process.platform === 'win32'
+  ? [process.env.TEMP, process.env.TMP, `${process.env.SystemRoot || 'C:\\Windows'}\\Temp`]
+    .filter(Boolean)
+    .map((root) => normalizePath(root as string))
+  : []
+const systemTemporaryRoots = [...posixTemporaryRoots, ...windowsTemporaryRoots]
 
 function isSystemTemporaryPath(candidate: string): boolean {
   return systemTemporaryRoots.some((root) => insideRoot(candidate, root))
@@ -147,7 +155,8 @@ function isHighRiskCommand(call: ModelToolCall): boolean {
   if (call.name !== 'run_command') return false
   const command = String(call.arguments.command || '')
   const args = normalizeCommandArguments(call.arguments.args)
-  if (['zsh', 'bash'].includes(command)) return isHighRiskShellCommand(args.filter(Boolean).at(-1) || '')
+  // POSIX 的 zsh/bash 与 Windows 的 PowerShell 都取末段脚本文本做高风险检测。
+  if (['zsh', 'bash', 'powershell', 'pwsh'].includes(command)) return isHighRiskShellCommand(args.filter(Boolean).at(-1) || '')
   const action = args[0]
   return (command === 'git' && ['reset', 'clean', 'push', 'gc', 'reflog'].includes(action))
     || (['npm', 'npx'].includes(command) && ['rm', 'uninstall'].includes(action))
