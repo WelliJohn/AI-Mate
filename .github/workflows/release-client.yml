@@ -15,6 +15,11 @@ on:
 permissions:
   contents: write
 
+# 同一 tag 的重复触发只保留最新一次，避免并发运行互相取消或产生重复 Release。
+concurrency:
+  group: release-mac-${{ github.ref }}
+  cancel-in-progress: false
+
 defaults:
   run:
     working-directory: ai-mate-mac
@@ -22,7 +27,7 @@ defaults:
 jobs:
   release:
     name: Build & Publish (${{ matrix.arch }})
-    runs-on: macos-14
+    runs-on: macos-15
     strategy:
       fail-fast: false
       matrix:
