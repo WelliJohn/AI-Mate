@@ -10,7 +10,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { RuntimePermissionService, PermissionDeniedError, type PermissionRequest, type PermissionDecision } from '../src/main/services/runtime-permissions'
 import { PermissionDialogManager } from '../src/main/services/permission-dialog'
 import type { BrowserWindow } from 'electron'
@@ -30,12 +30,20 @@ let root = ''
 let store: Store
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'wbmax-permissions-'))
+  // 不能放在系统临时根（POSIX /tmp、Windows %TEMP%）内，否则工作区外路径会被误判为
+  // 系统临时目录而跳过授权流程；改在用户主目录下建独立测试根，保证跨平台语义一致。
+  const base = path.join(os.homedir(), '.aimate-test-permissions')
+  fs.mkdirSync(base, { recursive: true })
+  root = fs.mkdtempSync(path.join(base, 'case-'))
   store = new Store(root)
 })
 
 afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true })
+})
+
+afterAll(() => {
+  fs.rmSync(path.join(os.homedir(), '.aimate-test-permissions'), { recursive: true, force: true })
 })
 
 function session(permissionMode: Session['permissionMode'] = 'ask'): Session {
@@ -207,18 +215,22 @@ describe('runtime permissions', () => {
     const audits: Array<Record<string, unknown>> = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'deny' }, (entry) => audits.push(entry))
     const current = session()
-    const temporary = `/tmp/workbuddy-permission-${process.pid}.txt`
+    // 选一个源码已识别为系统临时根的目录：POSIX 用 /tmp，Windows 用 %TEMP%。
+    const temporaryRoot = process.platform === 'win32'
+      ? normalizePath(process.env.TEMP || process.env.TMP || `${process.env.SystemRoot || 'C:\\Windows'}\\Temp`)
+      : normalizePath('/tmp')
+    const temporary = path.join(temporaryRoot, `workbuddy-permission-${process.pid}.txt`)
     for (const operation of [
       call('shell_exec', { command: `printf temporary > ${temporary}` }),
-      call('python_run', { code: `from pathlib import Path; Path('${temporary}').write_text('temporary')` }),
+      call('python_run', { code: `from pathlib import Path; Path(${JSON.stringify(temporary)}).write_text('temporary')` }),
       call('shell_exec', { command: `cat ${temporary}` }),
       call('shell_exec', { command: `rm -f ${temporary}` }),
     ]) {
       const permission = await service.authorize(current, operation, [store.defaultWorkspace], true, false)
-      expect(permission.roots).toContain(normalizePath('/tmp'))
-      expect(permission.sandboxReadOnlyRoots).not.toContain(normalizePath('/tmp'))
+      expect(permission.roots).toContain(temporaryRoot)
+      expect(permission.sandboxReadOnlyRoots).not.toContain(temporaryRoot)
     }
-    const dangerous = await service.authorize(current, call('shell_exec', { command: 'rm -rf /tmp/workbuddy-dangerous-example' }), [store.defaultWorkspace], true, false)
+    const dangerous = await service.authorize(current, call('shell_exec', { command: `rm -rf ${path.join(temporaryRoot, 'workbuddy-dangerous-example')}` }), [store.defaultWorkspace], true, false)
     // 临时目录内的清理动作按临时目录放行：不弹窗，但放行时必须带上高风险执行许可，否则执行器会拦截
     expect(dangerous.allowHighRisk).toBe(true)
     expect(requests).toHaveLength(0)
