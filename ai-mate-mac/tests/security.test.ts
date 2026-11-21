@@ -14,6 +14,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { containsSensitiveCommandInput, insideRoot, isSensitivePath, normalizePath, redactSensitive, resolveAuthorizedPath } from '../src/main/services/security'
 import { executeLocalTool } from '../src/main/tools/local'
 
+// 只读沙箱语义依赖 macOS Seatbelt，Windows 无等价内核约束，该用例仅在 mac 运行。
+const itMac = process.platform === 'darwin' ? it : it.skip
+
 let root = ''
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'wbmax-security-')) })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
@@ -78,7 +81,7 @@ describe('workspace security', () => {
     expect(result).toBe('未找到匹配内容')
   })
 
-  it('allows reads but blocks writes for low-risk command roots in the sandbox', async () => {
+  itMac('allows reads but blocks writes for low-risk command roots in the sandbox', async () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'wbmax-readonly-command-'))
     const report = path.join(outside, 'report.txt')
     fs.writeFileSync(report, 'read only content')

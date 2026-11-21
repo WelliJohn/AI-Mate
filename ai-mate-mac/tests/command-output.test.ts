@@ -14,13 +14,16 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { summarizeToolResult } from '../src/main/agent/executor'
 import { executeLocalTool } from '../src/main/tools/local'
 
+// 命令执行用例依赖 macOS Seatbelt 沙箱，Windows 走不同执行路径，限定 mac 运行。
+const itMac = process.platform === 'darwin' ? it : it.skip
+
 let root = ''
 
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'wbmax-command-output-')) })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 
 describe('command error diagnostics', () => {
-  it('preserves the complete module path and adds actionable guidance', async () => {
+  itMac('preserves the complete module path and adds actionable guidance', async () => {
     const missing = path.join(root, 'folder with spaces', 'missing-cli.js')
     const result = await executeLocalTool('run_command', { command: 'node', args: [missing] }, { workspace: root, roots: [root], allowShell: true })
     expect(result).toContain(`Cannot find module '${missing}'`)

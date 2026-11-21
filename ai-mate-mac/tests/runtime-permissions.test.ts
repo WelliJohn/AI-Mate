@@ -23,6 +23,9 @@ import type { ModelClient, ModelToolCall } from '../src/main/agent/model'
 import type { RunEvent, Session } from '../src/shared/types'
 import { normalizePath } from '../src/main/services/security'
 
+// 实际执行 shell（POSIX printf/rm）的用例仅在 macOS 运行；纯授权判断用例保持跨平台。
+const itMac = process.platform === 'darwin' ? it : it.skip
+
 let root = ''
 let store: Store
 
@@ -52,7 +55,7 @@ describe('runtime permissions', () => {
     expect(result).toMatchObject({ allowHighRisk: false, fullAccess: false })
   })
 
-  it('creates workspace files without prompting while retaining dangerous command checks', async () => {
+  itMac('creates workspace files without prompting while retaining dangerous command checks', async () => {
     const requests: PermissionRequest[] = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'deny' })
     const current = session()

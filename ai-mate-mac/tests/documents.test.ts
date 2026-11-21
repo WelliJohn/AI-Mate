@@ -20,6 +20,9 @@ import { extractDocumentText } from '../src/main/tools/extract'
 import { extractPdfPages } from '../src/main/tools/pdf'
 import { executeLocalTool, LOCAL_TOOLS } from '../src/main/tools/local'
 
+// 本机 OCR 用例依赖随包 Vision 二进制与 sips（仅 macOS），Windows OCR 由 windows-platform 测试覆盖。
+const itMac = process.platform === 'darwin' ? it : it.skip
+
 let root = ''
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'wbmax-documents-')) })
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
@@ -107,7 +110,7 @@ describe('office document generation', () => {
     expect(text).toContain('季度经营分析')
     expect(text).not.toContain('由 AI Mate 生成')
   })
-  it('recognizes PDF text locally with macOS Vision OCR', async () => {
+  itMac('recognizes PDF text locally with macOS Vision OCR', async () => {
     const target = await createDocument({ title: 'WORKBUDDY OCR 2026', sections: [{ heading: 'LOCAL VISION TEST', content: 'LOCAL OCR CONTENT 123456' }], format: 'pdf', filename: 'ocr.pdf' }, root, [root])
     const result = await executeLocalTool('ocr_document', { path: target, pages: [1] }, { workspace: root, roots: [root], allowShell: false })
     expect(result).toContain('macOS Vision')

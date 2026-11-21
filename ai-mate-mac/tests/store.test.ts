@@ -19,6 +19,10 @@ import type { ModelClient } from '../src/main/agent/model'
 import { embeddedPythonPath, resolveEmbeddedPython, executeLocalTool, LOCAL_TOOLS, type LocalFileRecord } from '../src/main/tools/local'
 import { EXECUTION_MODE_PROFILES, mergeSessionMetadata } from '../src/shared/data'
 
+// 依赖 Seatbelt 沙箱、内嵌 Python 或 zsh/bash 的命令执行用例仅在 macOS 运行；
+// Windows 走 PowerShell + 白名单约束，由 windows-platform.test.ts 单独覆盖。
+const itMac = process.platform === 'darwin' ? it : it.skip
+
 let root = ''
 beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'wbmax-store-')) })
 afterEach(() => {
@@ -136,7 +140,7 @@ describe('local persistence', () => {
     expect(restarted.getSkills().find((skill) => skill.id === 'anthropic-skill-creator')).toMatchObject({ customCategory: '团队效率', group: '文档生产' })
     expect(restarted.getSkills().find((skill) => skill.id === 'file-workspace')).toMatchObject({ customCategory: '团队效率', group: '文档生产' })
   })
-  it('uses embedded Node and Python tools outside a minimal GUI PATH', async () => {
+  itMac('uses embedded Node and Python tools outside a minimal GUI PATH', async () => {
     vi.stubEnv('PATH', '/usr/bin:/bin')
     const context = { workspace: root, roots: [root], allowShell: true }
     await expect(executeLocalTool('run_command', { command: 'node', args: ['--version'] }, context)).resolves.toMatch(/v\d+\./)
@@ -155,7 +159,7 @@ describe('local persistence', () => {
     const python = await executeLocalTool('run_command', { command: 'python3', args: ['-c', "import importlib.util as u; print('json OK' if u.find_spec('json') else 'json MISSING')"] }, context)
     expect(python).toContain('json OK')
   })
-  it('runs Python without user site packages', async () => {
+  itMac('runs Python without user site packages', async () => {
     const context = { workspace: root, roots: [root], allowShell: true }
     const embedded = resolveEmbeddedPython()
     if (!embedded) {
@@ -173,7 +177,7 @@ describe('local persistence', () => {
     expect(result).toContain('False')
     expect(embeddedPythonPath()).not.toContain('/Library/Frameworks/Python.framework')
   })
-  it('loads bundled common Python libraries without on-demand installation', async () => {
+  itMac('loads bundled common Python libraries without on-demand installation', async () => {
     // 该用例仅适用于自带完整科学计算库的内嵌运行时；开源包回退系统 Python 时跳过。
     if (!resolveEmbeddedPython()) return
     const context = { workspace: root, roots: [root], allowShell: true }
@@ -183,24 +187,24 @@ describe('local persistence', () => {
     expect(result).toContain('2.4.6')
     expect(result).toContain('2.3.3')
   })
-  it('supports sandbox workspaces containing Chinese characters and spaces', async () => {
+  itMac('supports sandbox workspaces containing Chinese characters and spaces', async () => {
     const workspace = path.join(root, '授权 工作区')
     fs.mkdirSync(workspace)
     const result = await executeLocalTool('run_command', { command: 'python3', args: ['-c', "open('中文文件.txt','w').write('路径正常'); print('中文路径执行成功')"] }, { workspace, roots: [workspace], allowShell: true })
     expect(result).toContain('中文路径执行成功')
     expect(fs.readFileSync(path.join(workspace, '中文文件.txt'), 'utf8')).toBe('路径正常')
   })
-  it('uses embedded Python with resource limits through the compatibility runner', async () => {
+  itMac('uses embedded Python with resource limits through the compatibility runner', async () => {
     const context = { workspace: root, roots: [root], allowShell: true }
     const result = await executeLocalTool('run_command', { command: 'python3', args: ['-c', 'import sys; print("PYTHON_RUN_OK", sys.version_info[:2])'] }, context)
     expect(result).toContain('PYTHON_RUN_OK (3, 11)')
   })
-  it('python_run executes embedded Python in the sandbox', async () => {
+  itMac('python_run executes embedded Python in the sandbox', async () => {
     const context = { workspace: root, roots: [root], allowShell: true }
     const result = await executeLocalTool('python_run', { code: 'import sys; print("PYTHON_RUN_OK", sys.version_info[:2])' }, context)
     expect(result).toContain('PYTHON_RUN_OK (3, 11)')
   })
-  it('keeps command temporary directories inside the workspace and removes them afterwards', async () => {
+  itMac('keeps command temporary directories inside the workspace and removes them afterwards', async () => {
     const context = { workspace: root, roots: [root], allowShell: false }
     const result = await executeLocalTool('python_run', { code: "import os,tempfile,pathlib; directory=tempfile.mkdtemp(); pathlib.Path(directory,'marker.txt').write_text('temporary'); print('COMMAND_TEMP='+directory); print('TMPDIR='+os.environ['TMPDIR'])" }, context)
     const directories = [...result.matchAll(/(?:^|\n)(?:COMMAND_TEMP|TMPDIR)=([^\n]+)/g)].map((match) => match[1].trim())
@@ -212,7 +216,7 @@ describe('local persistence', () => {
     }
     expect(fs.readdirSync(temporaryRoot)).toEqual([])
   })
-  it('allows only read-only git commands without a prompt boundary check', async () => {
+  itMac('allows only read-only git commands without a prompt boundary check', async () => {
     const context = { workspace: root, roots: [root], allowShell: true }
     await expect(executeLocalTool('run_command', { command: 'git', args: ['status', '--short'] }, context)).resolves.toBeTruthy()
     await expect(executeLocalTool('run_command', { command: 'git', args: ['log', '--oneline', '-1'] }, context)).resolves.toBeTruthy()
@@ -221,27 +225,27 @@ describe('local persistence', () => {
     }
   })
 
-  it('shell_exec runs without user shell aliases and blocks dangerous commands', async () => {
+  itMac('shell_exec runs without user shell aliases and blocks dangerous commands', async () => {
     const context = { workspace: root, roots: [root], allowShell: true }
     const result = await executeLocalTool('shell_exec', { command: 'echo SHELL_EXEC_OK $HOME' }, context)
     expect(result).toContain('SHELL_EXEC_OK')
     await expect(executeLocalTool('shell_exec', { command: 'sudo true' }, context)).rejects.toThrow('不允许的高风险操作')
     await expect(executeLocalTool('shell_exec', { command: 'rm -rf /tmp/example' }, context)).rejects.toThrow('不允许的高风险操作')
   })
-  it('reassembles oversized UTF-8 shell commands before executing them', async () => {
+  itMac('reassembles oversized UTF-8 shell commands before executing them', async () => {
     const context = { workspace: root, roots: [root], allowShell: true }
     const payload = '甲🙂'.repeat(40000)
     const result = await executeLocalTool('shell_exec', { command: `printf '%s' '${payload}' > large-shell-output.txt` }, context)
     expect(result).toContain('超长命令已按 64KB 分块拼接')
     expect(fs.readFileSync(path.join(root, 'large-shell-output.txt'), 'utf8')).toBe(payload)
   })
-  it('returns shell output beyond the previous 100KB transport limit', async () => {
+  itMac('returns shell output beyond the previous 100KB transport limit', async () => {
     const context = { workspace: root, roots: [root], allowShell: true }
     const result = await executeLocalTool('shell_exec', { command: "printf 'x%.0s' {1..120000}; printf '\\nOUTPUT_END'" }, context)
     expect(result.length).toBeGreaterThan(120000)
     expect(result).toContain('OUTPUT_END')
   })
-  it('collects Python and shell output files for chat delivery', async () => {
+  itMac('collects Python and shell output files for chat delivery', async () => {
     const files: LocalFileRecord[] = []
     const context = { workspace: root, roots: [root], allowShell: true, onFile: (file: LocalFileRecord) => files.push(file) }
     await executeLocalTool('run_command', { command: 'python3', args: ['-c', "from pathlib import Path; Path('python-result.txt').write_text('python output', encoding='utf-8')"] }, context)
@@ -353,13 +357,13 @@ describe('local persistence', () => {
     expect(fs.readFileSync(existingReport, 'utf8')).toContain('本次修改了已有报告')
     expect(fs.readFileSync(existingText, 'utf8')).toBe('修改已有内容')
   })
-  it('sandboxed Python cannot read unauthorized system files', async () => {
+  itMac('sandboxed Python cannot read unauthorized system files', async () => {
     const context = { workspace: root, roots: [root], allowShell: true }
     const result = await executeLocalTool('run_command', { command: 'python3', args: ['-c', "try:\n open('/etc/passwd').read()\n print('SYSTEM_FILE_LEAK')\nexcept OSError:\n print('SYSTEM_FILE_READ_DENIED')"] }, context)
     expect(result).toContain('SYSTEM_FILE_READ_DENIED')
     expect(result).not.toContain('root:')
   })
-  it('allows workspace writes and host networking but denies escape writes in the sandbox', async () => {
+  itMac('allows workspace writes and host networking but denies escape writes in the sandbox', async () => {
     const context = { workspace: root, roots: [root], allowShell: true }
     await executeLocalTool('run_command', { command: 'python3', args: ['-c', "open('sandbox-allowed.txt','w').write('sandbox')"] }, context)
     expect(fs.readFileSync(path.join(root, 'sandbox-allowed.txt'), 'utf8')).toBe('sandbox')
@@ -382,7 +386,7 @@ describe('local persistence', () => {
       await new Promise<void>((resolve) => server.close(() => resolve()))
     }
   })
-  it('installs and imports third-party Python packages from the managed dependency directory', async () => {
+  itMac('installs and imports third-party Python packages from the managed dependency directory', async () => {
     const dependencyRoot = path.join(root, 'managed-deps')
     const context = { workspace: root, roots: [root], allowShell: true, dependencyRoot }
     const pipIndex = process.env.AIMATE_TEST_PIP_INDEX_URL || 'https://pypi.tuna.tsinghua.edu.cn/simple'
@@ -391,13 +395,13 @@ describe('local persistence', () => {
     const result = await executeLocalTool('run_command', { command: 'python3', args: ['-c', 'import six; print(six.__version__)'] }, context)
     expect(result).toContain('1.16.0')
   }, 60000)
-  it('installs npm packages into the managed global prefix', async () => {
+  itMac('installs npm packages into the managed global prefix', async () => {
     const dependencyRoot = path.join(root, 'managed-deps')
     const context = { workspace: root, roots: [root], allowShell: true, dependencyRoot }
     await executeLocalTool('run_command', { command: 'npm', args: ['install', '--global', '--ignore-scripts', '--no-audit', '--no-fund', 'semver@7.6.3'] }, context)
     expect(fs.existsSync(path.join(dependencyRoot, 'npm', 'lib', 'node_modules', 'semver', 'package.json'))).toBe(true)
   })
-  it('returns concise command errors with stderr and exit codes instead of the sandbox profile', async () => {
+  itMac('returns concise command errors with stderr and exit codes instead of the sandbox profile', async () => {
     const context = { workspace: root, roots: [root], allowShell: true }
     const result = await executeLocalTool('run_command', { command: 'python3', args: ['-c', "import sys; sys.stderr.write('具体脚本错误'); sys.exit(3)"] }, context)
     expect(result).toContain('具体脚本错误')
@@ -405,7 +409,7 @@ describe('local persistence', () => {
     expect(result).not.toContain('(deny default)')
     expect(result).not.toContain('sandbox-exec -p')
   })
-  it('accepts serialized run_command arguments without aborting the task', async () => {
+  itMac('accepts serialized run_command arguments without aborting the task', async () => {
     const store = new Store(root)
     store.saveSettings({ ...store.getSettings(), allowShell: true })
     const session = store.createSession({ id: 'one', title: 'Command', mode: 'agent', workspace: store.defaultWorkspace, createdAt: 1, updatedAt: 1, messages: [], status: 'running' })
@@ -633,7 +637,7 @@ describe('local persistence', () => {
     expect(fs.existsSync(scriptFile)).toBe(false)
     expect(fs.existsSync(resultFile)).toBe(true)
   })
-  it('classifies temp-named files generated by shell as intermediate automatically', async () => {
+  itMac('classifies temp-named files generated by shell as intermediate automatically', async () => {
     const files: LocalFileRecord[] = []
     const context = { workspace: root, roots: [root], allowShell: true, onFile: (file: LocalFileRecord) => files.push(file) }
     await executeLocalTool('shell_exec', { command: "printf 'a' > temp-cache.txt; printf 'b' > final.txt; printf 'c' > debug.log" }, context)
