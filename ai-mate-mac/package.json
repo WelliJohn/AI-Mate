@@ -11,11 +11,11 @@
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/REPO_OWNER/ai-mate.git"
+    "url": "https://github.com/WelliJohn/AI-Mate.git"
   },
-  "homepage": "https://github.com/REPO_OWNER/ai-mate#readme",
+  "homepage": "https://github.com/WelliJohn/AI-Mate#readme",
   "bugs": {
-    "url": "https://github.com/REPO_OWNER/ai-mate/issues"
+    "url": "https://github.com/WelliJohn/AI-Mate/issues"
   },
   "engines": {
     "node": ">=22.12.0"
