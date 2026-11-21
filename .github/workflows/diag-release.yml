@@ -1,7 +1,7 @@
 name: Diag Release Token
 
 # 临时诊断工作流：定位 electron-builder 静默 skip publishing、GitHub Release 建不出来的根因。
-# 验证完毕后删除本文件。手动触发（workflow_dispatch），不随 tag 自动运行。
+# 在真实 CI 环境跑 electron-builder 发布流程并捕获 debug 日志，上传为 artifact。验证后删除。
 on:
   workflow_dispatch:
   push:
@@ -11,79 +11,76 @@ on:
 permissions:
   contents: write
 
+defaults:
+  run:
+    working-directory: ai-mate-mac
+
 jobs:
   diag:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DEBUG: electron-builder
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Show token and git context
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "GITHUB_TOKEN length: ${#GITHUB_TOKEN}"
-          echo "GITHUB_REPOSITORY: $GITHUB_REPOSITORY"
-          echo "GITHUB_REF: $GITHUB_REF"
-          echo "GITHUB_REF_NAME: $GITHUB_REF_NAME"
-          echo "GITHUB_EVENT_NAME: $GITHUB_EVENT_NAME"
-          echo "token prefix: ${GITHUB_TOKEN:0:4}..."
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ai-mate-mac/package-lock.json
 
-      - name: Probe token identity and permissions via REST
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Show CI git/tag environment
         run: |
-          echo "--- whoami (token meta) ---"
-          curl -sS -D - -o /tmp/me.json -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github+json" https://api.github.com/user | grep -iE '^HTTP|x-oauth-scopes|x-github' || true
-          echo "--- response body (actions token usually returns null user) ---"
-          head -c 400 /tmp/me.json; echo
+          echo "GITHUB_REF_TYPE=$GITHUB_REF_TYPE"
+          echo "GITHUB_REF_NAME=$GITHUB_REF_NAME"
+          echo "GITHUB_REPOSITORY=$GITHUB_REPOSITORY"
+          echo "GH_TOKEN length=${#GH_TOKEN}"
+          echo "--- git remote (checkout) ---"
+          git -C .. remote -v || true
+          echo "--- .git location ---"
+          ls -la .git 2>/dev/null || echo "no .git in working dir (monorepo subdir, expected)"
+          ls -ld ../.git 2>/dev/null || true
 
-      - name: List existing releases
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          code=$(curl -sS -o /tmp/rel.json -w "%{http_code}" -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=20")
-          echo "list releases HTTP $code"
-          python3 -c "import json;d=json.load(open('/tmp/rel.json'));print('count',len(d) if isinstance(d,list) else d)"
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Attempt to create a diagnostic draft release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Probe repository info resolution (electron-builder logic)
         run: |
-          code=$(curl -sS -o /tmp/create.json -w "%{http_code}" -X POST \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases" \
-            -d '{"tag_name":"diag-token-probe","name":"DIAG token probe","draft":true,"body":"temporary diagnostic release"}')
-          echo "create draft release HTTP $code"
-          echo "--- response ---"
-          python3 -c "import json;d=json.load(open('/tmp/create.json'));print(json.dumps({k:d.get(k) for k in ('id','tag_name','draft','message','documentation_url','status')},ensure_ascii=False))"
-          echo "$code" > /tmp/create.code
-          python3 -c "import json;print(json.load(open('/tmp/create.json')).get('id',''))" > /tmp/rel.id || true
+          node --input-type=module -e '
+          import { getRepositoryInfo } from "./node_modules/app-builder-lib/out/util/repositoryInfo.js";
+          import pkg from "./package.json" with { type: "json" };
+          const withMeta = await getRepositoryInfo(process.cwd(), pkg, null);
+          console.log("with metadata:", JSON.stringify(withMeta && {user:withMeta.user, project:withMeta.project, domain:withMeta.domain}));
+          const withoutMeta = await getRepositoryInfo(process.cwd(), null, null);
+          console.log("without metadata (git config fallback):", JSON.stringify(withoutMeta && {user:withoutMeta.user, project:withoutMeta.project}));
+          '
 
-      - name: Delete diagnostic draft release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          rel_id=$(python3 -c "import json;print(json.load(open('/tmp/create.json')).get('id',''))" 2>/dev/null || true)
-          if [ -n "$rel_id" ] && [ "$rel_id" != "" ]; then
-            code=$(curl -sS -o /dev/null -w "%{http_code}" -X DELETE \
-              -H "Authorization: Bearer $GITHUB_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/$rel_id")
-            echo "delete diagnostic release HTTP $code (id=$rel_id)"
-          else
-            echo "No release id returned; nothing to delete (creation likely failed)."
-          fi
+      - name: Build
+        run: npm run build
 
-      - name: Delete diagnostic tag if created
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run electron-builder linux publish with debug (capture decision)
+        # 用 linux 目标快速验证发布配置解析与 release 创建逻辑（不产出 mac/win 安装包），
+        # --publish always 强制走 getOrCreateRelease -> createRelease 路径。
         run: |
-          curl -sS -o /dev/null -w "delete ref HTTP %{http_code}\n" -X DELETE \
-            -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/git/refs/tags/diag-token-probe" || true
+          set +e
+          npx electron-builder --linux dir --x64 --publish always --debug > /tmp/eb-diag.log 2>&1
+          echo "electron-builder exit: $?"
+          echo "===== publish/release related log ====="
+          grep -iE "publish|github|release|repository|skipped|creating|owner|token|error|warn" /tmp/eb-diag.log | head -60 || true
+
+      - name: Check whether a release was created
+        run: |
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=20" \
+            | python3 -c "import json,sys;d=json.load(sys.stdin);print('release count:',len(d) if isinstance(d,list) else d);[print(' -',r.get('tag_name'),'draft:',r.get('draft')) for r in (d if isinstance(d,list) else [])]"
+
+      - name: Upload electron-builder debug log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eb-diag-log
+          path: /tmp/eb-diag.log
+          if-no-files-found: warn
