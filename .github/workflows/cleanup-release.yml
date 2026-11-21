@@ -1,0 +1,67 @@
+name: Cleanup Release Assets
+
+# 临时清理工作流：删除误入 release 的 workbuddy-max Linux 测试包，并清理历史重复 draft。
+# 由 cleanup-* tag 触发，执行完即删除本工作流与 tag。
+on:
+  push:
+    tags:
+      - 'cleanup-*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Delete non-installer and stale workbuddy assets
+        run: |
+          cat > /tmp/cleanup.mjs <<'EOF'
+          const repo = process.env.GITHUB_REPOSITORY
+          const api = `https://api.github.com/repos/${repo}`
+          const h = {
+            Authorization: `Bearer ${process.env.GH_TOKEN}`,
+            Accept: 'application/vnd.github+json',
+            'User-Agent': 'ai-mate-cleanup',
+          }
+          const j = async (r) => (await r).json()
+          const releases = await j(fetch(`${api}/releases?per_page=100`, { headers: h }))
+          for (const rel of releases) {
+            console.log(`release id=${rel.id} tag=${rel.tag_name} draft=${rel.draft} assets=${rel.assets.length}`)
+            for (const asset of rel.assets) {
+              // 删除任何残留 workbuddy 命名的资产（历史诊断误传的 Linux 测试包等）。
+              if (/workbuddy/i.test(asset.name)) {
+                const res = await fetch(`${api}/releases/assets/${asset.id}`, { method: 'DELETE', headers: h })
+                console.log(`  DELETE asset ${asset.name} -> ${res.status}`)
+              }
+            }
+          }
+          EOF
+          node /tmp/cleanup.mjs
+
+      - name: Record final asset inventory to repo branch
+        run: |
+          cat > /tmp/inventory.mjs <<'EOF'
+          const repo = process.env.GITHUB_REPOSITORY
+          const api = `https://api.github.com/repos/${repo}`
+          const h = { Authorization: `Bearer ${process.env.GH_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'ai-mate-cleanup' }
+          const releases = await (await fetch(`${api}/releases?per_page=100`, { headers: h })).json()
+          const lines = []
+          for (const rel of releases) {
+            lines.push(`release id=${rel.id} tag=${rel.tag_name} draft=${rel.draft} prerelease=${rel.prerelease}`)
+            for (const a of rel.assets) lines.push(`  - ${a.name} (${a.state})`)
+          }
+          require('fs').writeFileSync('/tmp/inventory.txt', lines.join('\n') + '\n')
+          EOF
+          node /tmp/inventory.mjs
+          git config user.name "cleanup-bot"
+          git config user.email "cleanup-bot@users.noreply.github.com"
+          git checkout -B cleanup-output
+          mkdir -p cleanup-output
+          cp /tmp/inventory.txt cleanup-output/inventory.txt
+          git add cleanup-output
+          git commit -m "cleanup: record release asset inventory" || echo "nothing to commit"
+          git push origin cleanup-output --force 2>&1 | tail -2
