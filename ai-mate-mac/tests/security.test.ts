@@ -31,14 +31,15 @@ describe('workspace security', () => {
     expect(() => resolveAuthorizedPath('/etc/passwd', root, [root])).toThrow('工作区')
     expect(insideRoot('/etc/passwd', root)).toBe(false)
   })
-  it('blocks symlink escape', () => {
+  // Windows 创建符号链接需要管理员权限或开发者模式，且边界语义不同，仅在 POSIX(macOS) 验证。
+  itMac('blocks symlink escape', () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'wbmax-outside-'))
     fs.writeFileSync(path.join(outside, 'secret.txt'), 'secret')
     fs.symlinkSync(outside, path.join(root, 'linked'))
     expect(() => resolveAuthorizedPath('linked/secret.txt', root, [root])).toThrow('符号链接')
     fs.rmSync(outside, { recursive: true, force: true })
   })
-  it('normalizes traversal and symlinked ancestors before checking the boundary', () => {
+  itMac('normalizes traversal and symlinked ancestors before checking the boundary', () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'wbmax-normalized-'))
     try {
       expect(normalizePath(path.join(root, 'missing', '..', 'report.md'))).toBe(path.join(fs.realpathSync(root), 'report.md'))

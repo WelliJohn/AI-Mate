@@ -32,10 +32,83 @@ const MOCK_KEY = 'sk-mock-local'
 const BASE_URL = `http://127.0.0.1:${MOCK_PORT}/v1`
 let mock: ChildProcess
 let root: string
+let mockServerPath = ''
+
+// 自包含的 OpenAI 兼容 mock server（含 SSE 流式），测试运行时写入临时目录，
+// 不依赖任何仓库外的残留文件，保证 macOS 与 Windows 的全新 CI 都能启动。
+const MOCK_SERVER_SOURCE = `
+import http from 'node:http'
+const PORT = Number(process.env.MOCK_PORT || 4010)
+const API_KEY = process.env.MOCK_API_KEY || 'sk-mock-local'
+function sendJson(res, status, payload) {
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' })
+  res.end(JSON.stringify(payload))
+}
+const server = http.createServer((req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    })
+    return res.end()
+  }
+  if (API_KEY) {
+    const auth = req.headers.authorization || ''
+    if (auth !== 'Bearer ' + API_KEY) return sendJson(res, 401, { error: { message: 'invalid api key' } })
+  }
+  if (req.method === 'GET' && req.url.endsWith('/models')) {
+    return sendJson(res, 200, { object: 'list', data: [
+      { id: 'mock-chat', object: 'model', created: 0, owned_by: 'mock' },
+      { id: 'mock-reasoner', object: 'model', created: 0, owned_by: 'mock' },
+    ] })
+  }
+  if (req.method === 'POST' && req.url.endsWith('/chat/completions')) {
+    let body = ''
+    req.on('data', (chunk) => { body += chunk })
+    req.on('end', () => {
+      let payload = {}
+      try { payload = JSON.parse(body || '{}') } catch { /* tolerate */ }
+      const model = payload.model || 'mock-chat'
+      if (payload.stream) {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+          'Access-Control-Allow-Origin': '*',
+        })
+        const chunks = [
+          { choices: [{ delta: { role: 'assistant' } }] },
+          { choices: [{ delta: { content: '你好，' } }] },
+          { choices: [{ delta: { content: '这是来自本地 mock 的流式回复。' } }] },
+          { choices: [{ delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 8, completion_tokens: 12, total_tokens: 20 } },
+        ]
+        for (const chunk of chunks) res.write('data: ' + JSON.stringify(chunk) + '\\n\\n')
+        res.write('data: [DONE]\\n\\n')
+        return res.end()
+      }
+      return sendJson(res, 200, {
+        id: 'chatcmpl-mock', object: 'chat.completion', model,
+        choices: [{ index: 0, message: { role: 'assistant', content: 'mock 非流式回复 OK' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens: 8, completion_tokens: 6, total_tokens: 14 },
+      })
+    })
+    return
+  }
+  sendJson(res, 404, { error: { message: 'not found' } })
+})
+server.listen(PORT, '127.0.0.1', () => {
+  console.log('MOCK_READY http://127.0.0.1:' + PORT + '/v1 key=' + API_KEY)
+})
+`
 
 beforeAll(async () => {
+  const dir = path.join(os.tmpdir(), 'opencode')
+  fs.mkdirSync(dir, { recursive: true })
+  mockServerPath = path.join(dir, 'aimate-mock-server.mjs')
+  fs.writeFileSync(mockServerPath, MOCK_SERVER_SOURCE, 'utf8')
   return new Promise((resolve, reject) => {
-    mock = spawn(process.execPath, [path.join(os.tmpdir(), 'opencode', 'aimate-mock-server.mjs')], {
+    mock = spawn(process.execPath, [mockServerPath], {
       env: { ...process.env, MOCK_PORT: String(MOCK_PORT), MOCK_API_KEY: MOCK_KEY },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
@@ -47,6 +120,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   mock.kill()
+  try { if (mockServerPath) fs.rmSync(mockServerPath, { force: true }) } catch { /* tolerate */ }
 })
 
 beforeEach(() => {
