@@ -1,14 +1,14 @@
 # 社区开源版交付清单（VERSION-DELIVERY）
 
-版本目录：`01-community-core/`　当前版本：**6.0.0-share**
-交付形态：本地优先的 Electron 客户端（直连优先）+ 可选的无状态模型网关
+版本目录：`01-community-core/`　当前版本：**1.0.0**
+交付形态：本地优先的 Electron 客户端（直连优先，macOS + Windows 同源）+ 可选的无状态模型网关
 许可模式：**Open Core 双许可 —— Apache License 2.0 + 商业许可（二选一）**
 
 ## 1. 架构总览
 
 | 模块 | 形态 | 是否需要后端 |
 |---|---|---|
-| `ai-mate-mac` | macOS Electron 客户端（React 19 + Electron 45） | 否，可独立运行 |
+| `ai-mate-mac` | 跨平台 Electron 客户端（React 19 + Electron 45，macOS / Windows） | 否，可独立运行 |
 | `ai-mate-server` | 无状态 OpenAI 兼容模型网关（Spring Boot，无 DB/Redis/登录） | 可选 |
 | `deploy/gateway` | 网关单容器 Docker Compose | 可选 |
 | `ai-mate-windows` | Windows 同源客户端（待从 mac 重新同源，见其 README） | 否 |
@@ -63,8 +63,11 @@ cd ai-mate-server && mvn test
 
 ## 6. 交付物
 
-- macOS 安装包：`ai-mate-mac/release/AI-Mate-6.0.0-share-arm64.dmg` 与同名 `.zip`
-  （Apple Silicon，ad-hoc 签名；正式分发建议 Developer ID 签名 + 公证）。
+- macOS 安装包：`ai-mate-mac/release/AI-Mate-1.0.0-arm64.dmg` / `-x64.dmg` 与同名 `.zip`
+  （ad-hoc 签名；正式分发建议 Developer ID 签名 + 公证）。
+- Windows 安装包：`AI-Mate-Setup-1.0.0-x64.exe`（NSIS）、`AI-Mate-Portable-1.0.0-x64.exe`
+  （绿色版）、Windows on ARM 的 `-arm64.exe`；更新清单 `latest.yml`。
+- 应用内自动更新元数据：macOS `latest-mac.yml`、Windows `latest.yml`（含 SHA-512）。
 - 网关可执行包：`ai-mate-server/target/ai-mate-core.jar`（可独立 `java -jar` 运行）。
 - 全套仓库治理文件：README、LICENSE(-APACHE/-COMMERCIAL)、NOTICE、CLA、CONTRIBUTING、
   CODE_OF_CONDUCT、SECURITY、CHANGELOG、.gitignore、GitHub Actions。

@@ -1,25 +1,32 @@
 <div align="center">
 
-# ✨ AI Mate Community Core
+# ✨ AI Mate
 
-### 你的 AI 办公伙伴，运行在你自己的电脑上 —— 无需登录，无需后台，数据不出本机。
+### 运行在你自己电脑上的 AI 办公工作台
 
-把大模型对话、AI Agent、办公文档生产、工作流自动化装进一个本地优先的桌面工作台。
-**直连你自己的模型 Key，开箱即用；也可以一键接入自托管网关，团队统一管控。**
+#### 无需登录 · 无需后台 · 数据不出本机 · 一个 App 装下对话、Agent 与办公自动化
 
-<br/>
-
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-purple.svg)](./LICENSE-APACHE)
-[![Platform: macOS](https://img.shields.io/badge/platform-macOS-arm64-lightgrey.svg)](./ai-mate-mac)
-[![Node](https://img.shields.io/badge/node-%E2%89%A522.12-339933.svg)](https://nodejs.org)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
-[![Open Core](https://img.shields.io/badge/Open%20Core-dual%20license-6c5ce7.svg)](./LICENSE)
-
-**[快速开始](#-快速开始)** · **[能力总览](#-能力总览)** · **[模型网关](#-可选自托管模型网关)** · **[文档](./docs)** · **[贡献指南](./CONTRIBUTING.md)**
+把大模型对话、AI Agent、办公文档生产、工作流自动化装进一个**本地优先（local-first）**的桌面应用。
+直连你自己的模型 Key，开箱即用；也可一键接入自托管网关，供团队统一管控。
 
 <br/>
 
-![AI Mate 模型服务管理](./docs/assets/providers.png)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-7c3aed?style=for-the-badge&logo=apache)](./LICENSE-APACHE)
+[![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Intel-000000?style=for-the-badge&logo=apple)](./ai-mate-mac)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=for-the-badge&logo=windows95)](./ai-mate-mac)
+[![Node](https://img.shields.io/badge/Node-%E2%89%A522.12-339933?style=for-the-badge&logo=nodedotjs)](https://nodejs.org)
+[![Electron](https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge&logo=electron)](./ai-mate-mac)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-22c55e?style=for-the-badge)](./CONTRIBUTING.md)
+
+<br/>
+
+**[⬇️ 下载安装](#-下载安装)** · **[🚀 快速开始](#-快速开始)** · **[🧩 能力总览](#-能力总览)** · **[🏗️ 架构文档](./docs)** · **[🤝 贡献指南](./CONTRIBUTING.md)**
+
+<br/>
+
+<img src="./docs/assets/workbench.png" alt="AI Mate 智能办公工作台" width="820" />
+
+<sub>💬 多模型对话 · 🤖 Agent 工具调用 · 📄 文档生产 · 🔐 全本地运行</sub>
 
 </div>
 
@@ -40,6 +47,16 @@
 | 计费 | 订阅 + 积分 | ✅ **只用你自己的模型额度，无中间商加价** |
 
 > 一句话：**这是一个真正属于你的、可离线、可审计、可二次开发的本地 AI 工作台。**
+
+### 🎯 一图看懂核心亮点
+
+<div align="center">
+
+| 🔒 **隐私优先** | 🧩 **模型自由** | 🖥️ **双平台原生** | ⚡ **自动更新** |
+|:---:|:---:|:---:|:---:|
+| Key 经系统密钥箱加密<br>数据全程不出本机 | 百炼 / 火山 / DeepSeek<br>Ollama / 任意兼容端点 | macOS + Windows<br>同一套源码同源构建 | 内置应用内更新<br>一键下载重启安装 |
+
+</div>
 
 ---
 
@@ -66,9 +83,11 @@
 - **MCP 应用连接**：接入任意兼容 MCP 的外部工具与企业系统。
 
 ### 🔐 本地优先的安全设计
-- API Key 经 **macOS Keychain（Electron safeStorage）加密**，密文单独落盘，
-  明文不进日志、不下发渲染层、不写入审计；
+- API Key 经 **Electron safeStorage 系统级加密**：macOS 走 Keychain、Windows 走 DPAPI，
+  密文单独落盘，明文不进日志、不下发渲染层、不写入审计；
 - 会话、工作流、定时任务、技能、MCP 配置、审计日志全部保存在本机 `userData`；
+- 命令执行遵循最小权限：macOS 经 Seatbelt 内核沙箱，Windows 经白名单 + 工作区边界 +
+  高风险命令拦截，敏感路径（`.env`、`.ssh`、私钥证书）默认禁止访问；
 - 卸载或不部署任何后端，历史数据与配置都不会丢失。
 
 ### 🌐 两种等价的模型接入方式
@@ -83,44 +102,41 @@
 
 ## 🖼️ 产品预览
 
-<details open>
-<summary><b>首启模型服务引导</b>（零登录，配置一个 Provider 即可开始）</summary>
-<br/>
+### 首启模型服务引导
+零登录，配置一个 Provider 即可开始；内置主流厂商模板，连通性一键测试。
 
-![首启引导](./docs/assets/onboarding.png)
+<p align="center">
+  <img src="./docs/assets/onboarding.png" alt="首启模型服务引导" width="780" />
+</p>
 
-</details>
+### 智能办公工作台
+对话、AI Agent、会话历史与模型快速切换集中在同一工作空间，SSE 流式逐字输出。
 
-<details>
-<summary><b>智能办公工作台</b>（对话、Agent、会话历史、模型快速切换）</summary>
-<br/>
+<p align="center">
+  <img src="./docs/assets/workbench.png" alt="智能办公工作台" width="780" />
+</p>
 
-![工作台](./docs/assets/workbench.png)
+### 模型服务管理
+多 Provider、多模型并存，支持模型清单拉取、健康探测与密钥本地加密。
 
-</details>
-
-<details>
-<summary><b>模型服务管理</b>（多 Provider、多模型、连通性检测、密钥本地加密）</summary>
-<br/>
-
-![模型服务管理](./docs/assets/providers.png)
-
-</details>
+<p align="center">
+  <img src="./docs/assets/providers.png" alt="模型服务管理" width="780" />
+</p>
 
 ---
 
 ## 📦 下载安装
 
-预编译安装包发布在 [GitHub Releases](../../releases)，无需从源码构建即可使用。
+预编译安装包发布在 [GitHub Releases](https://github.com/WelliJohn/AI-Mate/releases)，无需从源码构建即可使用。
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
-| `AI-Mate-<版本>-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
-| `AI-Mate-<版本>-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-Setup-<版本>-x64.exe` | Windows x64（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
-| `AI-Mate-Setup-<版本>-arm64.exe` | Windows on ARM | ARM64 安装包 |
-| `AI-Mate-Portable-<版本>-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-<版本>-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `AI-Mate-1.0.0-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-1.0.0-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-Setup-1.0.0-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
+| `AI-Mate-Setup-1.0.0-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-1.0.0-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `AI-Mate-1.0.0-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
 | `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
 > macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如被 Gatekeeper 拦截，
@@ -135,8 +151,9 @@
 全程不经过任何后台服务器。你也可以随时在 Releases 页面手动下载新版覆盖安装。
 
 > **关于 Python 能力**：开源版本不内嵌 284MB 的 Python 运行时以减小体积。`python_run` /
-> `shell_exec` 中的 `python3` 会自动回退到系统 Python（推荐 `brew install python` 或从
-> [python.org](https://www.python.org) 安装）；未安装时相关工具会给出明确提示，其余功能不受影响。
+> `shell_exec` 中的 `python3` 会自动回退到系统 Python——macOS 推荐 `brew install python`，
+> Windows 从 [python.org](https://www.python.org) 或 Microsoft Store 安装并勾选 *Add to PATH*；
+> 未安装时相关工具会给出明确提示，其余功能不受影响。
 
 ---
 
@@ -193,13 +210,14 @@ curl http://127.0.0.1:8080/health      # {"status":"UP"}
 
 ```
 01-community-core/
-├── ai-mate-mac/        # macOS Electron 客户端（React 19 + Electron 45 + TypeScript）
-│   └── src/main/providers/   # 模型服务注册表：直连/网关双模式核心
+├── ai-mate-mac/        # 跨平台 Electron 客户端（React 19 + Electron 45 + TypeScript）
+│   ├── src/main/providers/   # 模型服务注册表：直连/网关双模式核心
+│   └── src/main/platform/    # 平台抽象层：macOS / Windows / Linux 差异收敛
 ├── ai-mate-server/     # 可选：无状态模型网关（Spring Boot，纯转发，无 DB/登录）
-├── ai-mate-windows/    # Windows 同源客户端（待从 mac 重新同源）
+├── ai-mate-windows/    # 历史旧基线（已废弃，Windows 能力已并入 ai-mate-mac）
 ├── deploy/gateway/     # 网关单容器 Docker Compose
-├── docs/               # 架构与构建文档
-└── .github/workflows/  # CI：客户端、网关、依赖许可证检查
+├── docs/               # 架构与构建文档、产品截图
+└── .github/workflows/  # CI/CD：双平台构建发布、质量门禁、许可证检查
 ```
 
 想深入了解设计，推荐阅读：
@@ -237,16 +255,20 @@ CI 中的 License Check 工作流会自动拦截强 Copyleft 依赖，守护合�
 
 欢迎 Star ⭐、提 Issue 与 Pull Request！
 
-- 🐛 缺陷与需求：使用 [Issue 模板](/.github/ISSUE_TEMPLATE)，附复现步骤与环境
+- 🐛 缺陷与需求：到 [GitHub Issues](https://github.com/WelliJohn/AI-Mate/issues) 反馈，附复现步骤与环境
 - 🔒 安全漏洞：**请勿公开提 Issue**，按 [SECURITY.md](./SECURITY.md) 私下披露
 - 📝 贡献代码：先读 [CONTRIBUTING.md](./CONTRIBUTING.md) 与 [CLA.md](./CLA.md)，提交即表示同意以 Apache 2.0 授权
 - 🌈 社区公约：见 [Code of Conduct](./CODE_OF_CONDUCT.md)
 
 <div align="center">
 
-**如果这个项目帮你省下了一套后端和一个账号，欢迎点一个 Star 让更多人看到它。**
+### ⭐ 如果这个项目帮你省下了一套后端和一个账号
 
-[![Star History](https://img.shields.io/badge/⭐%20Star%20us-your%20support-6c5ce7?style=for-the-badge)](#)
+欢迎点 Star 让更多人看到它，也欢迎 Issue 与 PR 一起把它做得更好。
+
+👉 **[点亮 Star](https://github.com/WelliJohn/AI-Mate)** · **[下载最新版本](https://github.com/WelliJohn/AI-Mate/releases)**
+
+<br/>
 
 <sub>Copyright (c) 2026 AI Mate · Contact: wellijohn1991@gmail.com</sub>
 

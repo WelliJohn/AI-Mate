@@ -3,7 +3,9 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [1.0.0] — 2026
+
+首个正式开源版本。直连优先（direct-first）的双平台本地 AI 工作台，macOS 与 Windows 同源构建。
 
 ### 新增（Added）
 

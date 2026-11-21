@@ -11,6 +11,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import PDFKitDocument from 'pdfkit'
 import { PDFDocument } from 'pdf-lib'
+import { resolveBundledChineseFont } from './fonts'
 
 interface PdfInput {
   title: string
@@ -24,14 +25,21 @@ export async function createPdf(input: PdfInput, target: string, fontScale = 1.1
   const document = new PDFKitDocument({ size: 'A4', margins: { top: 105, bottom: 99, left: 79, right: 74 }, bufferPages: true, info: { Title: input.title, Author: 'AI Mate', Creator: 'AI Mate' } })
   const output = fs.createWriteStream(target)
   document.pipe(output)
-  const songFont = '/System/Library/Fonts/Hiragino Sans GB.ttc'
-  if (fs.existsSync(songFont)) {
-    document.registerFont('Song', songFont, 'HiraginoSansGB-W3')
+  // 优先随包 Noto Sans SC（跨平台一致、可商用），其次 mac 系统冬青黑，最后 Helvetica 兜底。
+  const bundledFont = resolveBundledChineseFont()
+  const macSystemFont = '/System/Library/Fonts/Hiragino Sans GB.ttc'
+  let bodyFont = 'Helvetica'
+  if (bundledFont) {
+    document.registerFont('ChineseFont', bundledFont)
+    document.font('ChineseFont')
+    bodyFont = 'ChineseFont'
+  } else if (fs.existsSync(macSystemFont)) {
+    document.registerFont('Song', macSystemFont, 'HiraginoSansGB-W3')
     document.font('Song')
+    bodyFont = 'Song'
   } else {
     document.font('Helvetica')
   }
-  const bodyFont = fs.existsSync(songFont) ? 'Song' : 'Helvetica'
   const headingFont = bodyFont
   const left = 79
   const width = 442
