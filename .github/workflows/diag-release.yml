@@ -102,8 +102,29 @@ jobs:
       - name: Check whether a release was created
         run: |
           curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=20" \
-            | python3 -c "import json,sys;d=json.load(sys.stdin);print('release count:',len(d) if isinstance(d,list) else d);[print(' -',r.get('tag_name'),'draft:',r.get('draft')) for r in (d if isinstance(d,list) else [])]"
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=30" > diag-output/releases.json
+          python3 -c "
+          import json
+          d=json.load(open('diag-output/releases.json'))
+          if not isinstance(d,list):
+              print('API error:',d); raise SystemExit
+          print('release count:',len(d))
+          for r in d:
+              print(' - id:',r.get('id'),'tag:',r.get('tag_name'),'draft:',r.get('draft'),'prerelease:',r.get('prerelease'),'assets:',len(r.get('assets',[])))
+          "
+          # 单独再查被 electron-builder 上传的那个 release id
+          curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/453637469" > diag-output/release-453637469.json || true
+
+      - name: Commit release status into repo
+        run: |
+          cd ..
+          git config user.name "diag-bot"
+          git config user.email "diag-bot@users.noreply.github.com"
+          git checkout -B diag-output
+          git add ai-mate-mac/diag-output/releases.json ai-mate-mac/diag-output/release-453637469.json
+          git commit -m "diag: capture authenticated release status" || echo "nothing to commit"
+          git push origin diag-output --force 2>&1 | tail -2
 
       - name: Upload electron-builder debug log
         if: always()
