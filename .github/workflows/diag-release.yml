@@ -102,8 +102,9 @@ jobs:
       - name: Probe GitHubPublisher releaseType resolution
         run: |
           cat > diag-output/publisher-probe.cjs <<'EOF'
+          const path = require("path");
           const { GitHubPublisher } = require("electron-publish/out/gitHubPublisher.js");
-          const pkg = require("./package.json");
+          const pkg = require(path.resolve("package.json"));
           // 复刻 CI 中 electron-builder 解析出的 publishConfig
           const winPublish = pkg.build.win.publish[0];
           const macPublish = pkg.build.mac.publish[0];
