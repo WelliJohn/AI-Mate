@@ -68,10 +68,11 @@ jobs:
         run: |
           mkdir -p diag-output
           set +e
-          npx electron-builder --linux dir --x64 --publish always --debug > diag-output/eb-diag.log 2>&1
+          # 用 .txt 扩展名，避免 *.log 被 .gitignore 排除导致日志无法提交。
+          npx electron-builder --linux dir --x64 --publish always --debug > diag-output/eb-diag.txt 2>&1
           echo "EXIT_CODE=$?" | tee diag-output/exit-code.txt
           echo "===== tail of electron-builder log ====="
-          tail -40 diag-output/eb-diag.log || true
+          tail -40 diag-output/eb-diag.txt || true
 
       - name: Commit diagnostic log into repo (bypass Actions log permission)
         run: |
