@@ -7,15 +7,11 @@
  * Note: "AI Mate" and logo are trademarks, not licensed by Apache 2.0.
  */
 
-import fs from 'node:fs'
 import path from 'node:path'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import type { ModelClient } from './model'
 import { executeLocalTool } from '../tools/local'
-import { createWorkspaceTemporaryDirectory } from '../services/workspace-temp'
+import { getPlatformAdapter } from '../platform'
 
-const execFileAsync = promisify(execFile)
 const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'tiff', 'tif', 'heic', 'heif'])
 
 export function isImageAttachment(filePath: string): boolean {
@@ -39,17 +35,11 @@ export function parseVisionOcrText(raw: string): string {
   }
 }
 
-async function prepareVisionImage(target: string, workspace: string): Promise<{ data: string; mimeType: string }> {
-  const temporary = await createWorkspaceTemporaryDirectory(workspace, 'vision-')
-  try {
-    const output = path.join(temporary, 'attachment.jpg')
-    await execFileAsync('/usr/bin/sips', ['-Z', '2048', '-s', 'format', 'jpeg', '-s', 'formatOptions', '85', target, '--out', output], { timeout: 30000, maxBuffer: 1024 * 1024, shell: false })
-    const stat = await fs.promises.stat(output)
-    if (stat.size > 20 * 1024 * 1024) throw new Error('图片压缩后仍超过视觉解析大小上限')
-    return { data: (await fs.promises.readFile(output)).toString('base64'), mimeType: 'image/jpeg' }
-  } finally {
-    await fs.promises.rm(temporary, { recursive: true, force: true })
-  }
+async function prepareVisionImage(target: string, _workspace: string): Promise<{ data: string; mimeType: string }> {
+  // 图像转码由平台适配器提供：mac 用 sips，Windows/Linux 用纯 JS（jimp）。
+  const buffer = await getPlatformAdapter().transcodeToJpeg(target, 2048, 85)
+  if (buffer.length > 20 * 1024 * 1024) throw new Error('图片压缩后仍超过视觉解析大小上限')
+  return { data: buffer.toString('base64'), mimeType: 'image/jpeg' }
 }
 
 export async function ocrImage(target: string, workspace: string, roots: string[], signal?: AbortSignal): Promise<string> {

@@ -16,6 +16,22 @@
   分别构建 arm64 / x64 的 dmg + zip，自动创建 Release 并上传 `latest-mac.yml`。
 - Mac 双架构支持：同时产出 Apple Silicon（arm64）与 Intel（x64）安装包。
 
+### Windows 平台移植（完整能力对齐）
+
+- **平台抽象层**：新增 `src/main/platform/`（统一接口 + mac/windows/linux 适配器），把命令沙箱、
+  本机 OCR、图像转码、遗留文档转换等操作系统差异收敛到一处，业务代码按 `process.platform` 分发。
+- **命令执行**：Windows 以参数数组 + `shell:false` 启动（杜绝命令注入），`shell_exec` 走
+  PowerShell、`run_command` 支持 python/powershell；Seatbelt 无免驱动等价物，改用命令白名单 +
+  高风险拦截 + 超时 + 输出上限 + 工作区写入边界的应用层约束；Node 运行时启动器生成跨平台 `.cmd`。
+- **本机 OCR**：Windows 调用系统内置 `Windows.Media.Ocr`（WinRT，离线、免安装、支持中英文），
+  PDF 经 `Windows.Data.Pdf` 渲染后逐页识别，输出与 mac Vision 相同的 JSON 形状。
+- **图像与文档**：用纯 JS 的 jimp（MIT）替代 sips 做 JPEG 转码；RTF/ODT 用纯 JS 解析替代 textutil，
+  老式 .doc 明确提示另存 .docx。
+- **打包与 CI**：新增 `win`（NSIS 安装包 + portable，x64/arm64）配置、`.ico` 图标与 `make:ico` 脚本、
+  `release-client-windows.yml` 发布工作流，client-ci 增加 `windows-latest` 质量门禁；
+  `verify-release` 同时支持 `latest-mac.yml` 与 `latest.yml`。
+- macOS 行为保持逐字节不变，重构后 304 个测试全部通过。
+
 ### 变更（Changed）
 
 - **嵌入式 Python 改为可选**：开源包不再内嵌 284MB Python 运行时，安装包体积由约 284MB

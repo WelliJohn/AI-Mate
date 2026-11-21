@@ -25,7 +25,10 @@ function artifactName(value) {
   return name
 }
 
-const manifestPath = path.resolve(argument('--manifest', 'release/latest-mac.yml'))
+const explicitManifest = argument('--manifest', '')
+// 默认同时支持 mac 的 latest-mac.yml 与 Windows 的 latest.yml，取实际存在者。
+const defaultManifest = await fs.access(path.resolve('release/latest-mac.yml')).then(() => 'release/latest-mac.yml').catch(() => 'release/latest.yml')
+const manifestPath = path.resolve(explicitManifest || defaultManifest)
 const packageJson = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'))
 const expectedVersion = argument('--version', packageJson.version)
 const requireBlockmaps = process.argv.includes('--require-blockmaps')
@@ -55,7 +58,10 @@ try {
   }
   const primaryName = artifactName(manifest.path)
   assert(names.has(primaryName), `path 指向的 ${primaryName} 不在 files 中`)
-  assert(primaryName.toLowerCase().endsWith('.zip'), 'Mac 自动更新必须提供 ZIP，只有 DMG 不能在线升级')
+  // mac 在线升级必须提供 ZIP（DMG 不能差分更新）；Windows 主产物为 NSIS .exe。
+  if (path.basename(manifestPath) === 'latest-mac.yml') {
+    assert(primaryName.toLowerCase().endsWith('.zip'), 'Mac 自动更新必须提供 ZIP，只有 DMG 不能在线升级')
+  }
   const output = { version: manifest.version, root, files: verified }
   if (process.argv.includes('--json')) console.log(JSON.stringify(output))
   else {

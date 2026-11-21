@@ -9,26 +9,19 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import mammoth from 'mammoth'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
 import { PDFParse } from 'pdf-parse'
-
-const execFileAsync = promisify(execFile)
+import { getPlatformAdapter } from '../platform'
 
 const TEXT_EXTENSIONS = new Set(['txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'jsonl', 'ndjson', 'js', 'jsx', 'ts', 'tsx', 'css', 'scss', 'less', 'html', 'htm', 'xml', 'yaml', 'yml', 'toml', 'py', 'java', 'go', 'rs', 'c', 'cpp', 'h', 'hpp', 'cs', 'php', 'rb', 'swift', 'kt', 'sql', 'sh', 'bash', 'log', 'ini', 'conf', 'env', 'vue', 'properties'])
 
 const TEXTUTIL_EXTENSIONS = new Set(['doc', 'rtf', 'odt', 'docm', 'dot', 'dotx', 'webarchive'])
 
 async function extractWithTextUtil(target: string): Promise<string> {
-  try {
-    const { stdout } = await execFileAsync('/usr/bin/textutil', ['-convert', 'txt', '-stdout', target], { maxBuffer: 32 * 1024 * 1024, timeout: 30000 })
-    return stdout
-  } catch (error) {
-    throw new Error(`无法解析 .${path.extname(target).slice(1)} 文件，可另存为 .docx 后再上传（${error instanceof Error ? error.message : 'textutil 转换失败'}）`)
-  }
+  // 遗留文档转换由平台适配器提供：mac 用 textutil，Windows/Linux 用纯 JS（RTF/ODT）。
+  return getPlatformAdapter().convertLegacyDocument(target)
 }
 
 function decodeXml(value: string): string {

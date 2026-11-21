@@ -44,3 +44,30 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  quality-windows:
+    name: Lint · Typecheck · Test (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ai-mate-mac/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Windows 上跑全量质量门禁：平台层有条件分支，确保 win32 路径不被 mac 开发环境掩盖。
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test

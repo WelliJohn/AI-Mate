@@ -9,8 +9,6 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import QRCode from 'qrcode'
 import type { ModelTool } from '../agent/model'
 import { createDocument, editDocument, type DocumentInput, type DocumentReplacement } from './documents'
@@ -19,8 +17,12 @@ import { createWorkspaceTemporaryDirectory } from '../services/workspace-temp'
 import { extractDocumentText, extractPdfTextByPage } from './extract'
 import { extractPdfPages, mergePdfs } from './pdf'
 import { webFetch } from './web-fetch'
+import { getPlatformAdapter } from '../platform'
 
-const execFileAsync = promisify(execFile)
+const platform = getPlatformAdapter()
+const isWindows = process.platform === 'win32'
+const isMac = process.platform === 'darwin'
+
 const shellInlineCommandLimit = 256 * 1024
 const shellCommandLimit = 8 * 1024 * 1024
 const shellCommandChunkSize = 64 * 1024
@@ -106,11 +108,11 @@ export const LOCAL_TOOLS: ModelTool[] = [
   { name: 'edit_document', description: '编辑已有 DOCX、PPTX 或 XLSX 并另存结果。Word 使用 {{占位符}} 填充；PPT 和 Excel 支持普通文本替换；不覆盖源文件', inputSchema: { type: 'object', properties: { path: { type: 'string', description: '源文档路径' }, output: { type: 'string', description: '新的输出文档路径，扩展名须与源文件相同' }, replacements: { type: 'array', items: { type: 'object', properties: { find: { type: 'string', description: 'Word 占位符名称或要替换的文本' }, replacement: { type: 'string', description: '替换后的文本' } }, required: ['find', 'replacement'] } } }, required: ['path', 'output', 'replacements'], additionalProperties: false } },
   { name: 'merge_pdf', description: '使用内置 PDF 库将 2 至 20 个 PDF 按顺序合并为新文件，不修改原文件', inputSchema: { type: 'object', properties: { paths: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 20 }, output: { type: 'string', description: '新的 .pdf 输出路径' } }, required: ['paths', 'output'], additionalProperties: false } },
   { name: 'extract_pdf_pages', description: '使用内置 PDF 库按 1 起始页码提取页面并另存新 PDF，可重排页面，不修改原文件', inputSchema: { type: 'object', properties: { path: { type: 'string' }, output: { type: 'string', description: '新的 .pdf 输出路径' }, pages: { type: 'array', items: { type: 'integer', minimum: 1 }, minItems: 1, maxItems: 500 } }, required: ['path', 'output', 'pages'], additionalProperties: false } },
-  { name: 'ocr_document', description: '使用 macOS Vision 在本地识别图片或 PDF 中的文字，支持中英文及常见语言，不上传文件；仅做路径校验、执行审计和离线识别，PDF 默认最多识别前 20 页，也可指定页码', inputSchema: { type: 'object', properties: { path: { type: 'string', description: '授权工作区内的图片或 PDF 路径' }, pages: { type: 'array', items: { type: 'integer', minimum: 1 }, minItems: 1, maxItems: 20, description: '可选 PDF 页码，从 1 开始，最多 20 页' } }, required: ['path'], additionalProperties: false } },
+  { name: 'ocr_document', description: '使用系统本机 OCR 在离线状态识别图片或 PDF 中的文字（macOS 用 Vision，Windows 用内置 Windows.Media.Ocr），支持中英文及常见语言，不上传文件；仅做路径校验、执行审计和离线识别，PDF 默认最多识别前 20 页，也可指定页码', inputSchema: { type: 'object', properties: { path: { type: 'string', description: '授权工作区内的图片或 PDF 路径' }, pages: { type: 'array', items: { type: 'integer', minimum: 1 }, minItems: 1, maxItems: 20, description: '可选 PDF 页码，从 1 开始，最多 20 页' } }, required: ['path'], additionalProperties: false } },
   { name: 'web_fetch', description: '独立只读 HTTP 抓取工具，不调用 Shell 或 curl。通过 GET 拉取远程网页、文本或在线 PDF，自动去除广告、导航、脚本和样式并输出清洗后的 Markdown；默认禁止内网地址，支持重定向、超时重试和下载大小限制。返回 title、url、content、status_code、warning 的 JSON 对象', strict: true, inputSchema: { type: 'object', properties: { url: { type: 'string', description: '完整的 http:// 或 https:// 网页/PDF 地址' }, timeout: { type: 'integer', minimum: 100, maximum: 120000, description: '单次请求超时毫秒数，默认 20000' }, user_agent: { type: 'string', description: '可选 HTTP User-Agent，默认使用基础浏览器 UA' }, max_content_length: { type: 'integer', minimum: 1024, maximum: 20971520, description: '最大下载字节数，默认 5242880，最大 20MB' }, allow_local_urls: { type: 'boolean', description: '是否允许访问内网地址，默认 false；开启属于高风险操作' } }, required: ['url'], additionalProperties: false } },
   { name: 'python_run', description: '在独立沙箱中运行 Python，隔离文件视图、网络可控、资源有限。开源版本不内嵌 Python，将回退到系统 python3，请确保已安装。参数必须是符合 Schema 的 JSON 对象，不要使用代码围栏；code 是单个非空 Python 代码字符串，换行、双引号和反斜杠必须正确转义；network 默认 true', strict: true, inputSchema: { type: 'object', properties: { code: { type: 'string', description: '完整 Python 代码，不是字符串化 JSON 或代码围栏' }, network: { type: 'boolean', description: '是否允许联网，默认 true' }, cwd: { type: 'string', description: '可选，授权工作区内的执行目录' } }, required: ['code'], additionalProperties: false } },
   { name: 'shell_exec', description: '在独立沙箱中执行 zsh/bash 命令，锁定 cwd、不加载用户环境和别名、检查 sudo/rm -rf/内网扫描等高风险命令；command 为完整 shell 字符串，最大 8MB，超过 256KB 时自动分块拼接为临时脚本并完整执行，不要手动拆散 Shell 语法；node/npm/npx/python3 默认使用应用内嵌运行时；network 默认 true', inputSchema: { type: 'object', properties: { command: { type: 'string', description: '完整 Shell 命令，最大 8MB；超长命令由应用自动分块拼接执行' }, shell: { type: 'string', enum: ['zsh', 'bash'] }, network: { type: 'boolean' }, cwd: { type: 'string' } }, required: ['command'], additionalProperties: false } },
-  { name: 'run_command', description: '兼容旧版原子命令工具；优先使用 python_run 或 shell_exec。通过 macOS Seatbelt 沙箱执行受限开发命令（git/node/npm/npx/python3），不使用 shell，网络与宿主机一致，第三方依赖可安装到应用托管目录，禁止其他目录外写入；Node.js、npm、npx 与 Python 均使用应用内嵌运行时', inputSchema: { type: 'object', properties: { command: { type: 'string', enum: ['git', 'node', 'npm', 'npx', 'python3'] }, args: { type: 'array', items: { type: 'string' }, description: '逐项传递的命令参数，不要拼接成 shell 命令' }, cwd: { type: 'string' }, network: { type: 'boolean' } }, required: ['command', 'args'] } },
+  { name: 'run_command', description: '兼容旧版原子命令工具；优先使用 python_run 或 shell_exec。在受限环境执行开发命令（git/node/npm/npx/python，macOS 经 Seatbelt 沙箱、Windows 经白名单与工作区边界约束），不经过 shell 拼接，网络与宿主机一致，第三方依赖安装到应用托管目录，禁止目录外写入；Node/npm/npx 使用应用内置运行时，Python 使用系统解释器', inputSchema: { type: 'object', properties: { command: { type: 'string', enum: ['git', 'node', 'npm', 'npx', 'python3', 'python', 'zsh', 'bash', 'powershell', 'pwsh'] }, args: { type: 'array', items: { type: 'string' }, description: '逐项传递的命令参数，不要拼接成 shell 命令' }, cwd: { type: 'string' }, network: { type: 'boolean' } }, required: ['command', 'args'] } },
 ]
 
 function requiredString(value: unknown, name: string): string {
@@ -211,9 +213,17 @@ async function prepareRuntimeBin(temporary: string): Promise<string> {
   await fs.promises.mkdir(runtimeBin, { recursive: true })
   const launchers: Array<[string, string?]> = [['node'], ['npm', embeddedNpmCli('npm')], ['npx', embeddedNpmCli('npx')]]
   await Promise.all(launchers.map(async ([name, script]) => {
-    const content = `#!/bin/sh\nELECTRON_RUN_AS_NODE=1\nexport ELECTRON_RUN_AS_NODE\nexec ${shellQuote(process.execPath)} ${script ? `${shellQuote(script)} ` : ''}"$@"\n`
-    const target = path.join(runtimeBin, name)
-    await fs.promises.writeFile(target, content, { mode: 0o700 })
+    if (isWindows) {
+      // Windows .cmd 启动器：用 ELECTRON_RUN_AS_NODE 把 Electron 当纯 Node 运行，参数原样透传。
+      const cmdName = `${name}.cmd`
+      const scriptArg = script ? `"${script}" ` : ''
+      const content = `@echo off\r\nset ELECTRON_RUN_AS_NODE=1\r\n"${process.execPath}" ${scriptArg}%*\r\n`
+      await fs.promises.writeFile(path.join(runtimeBin, cmdName), content, { mode: 0o700 })
+    } else {
+      const content = `#!/bin/sh\nELECTRON_RUN_AS_NODE=1\nexport ELECTRON_RUN_AS_NODE\nexec ${shellQuote(process.execPath)} ${script ? `${shellQuote(script)} ` : ''}"$@"\n`
+      const target = path.join(runtimeBin, name)
+      await fs.promises.writeFile(target, content, { mode: 0o700 })
+    }
   }))
   return runtimeBin
 }
@@ -284,8 +294,9 @@ for name, hard in [
 `
 
 // 解析嵌入式 Python 运行时路径；开源包默认不内嵌（284M 不入库），找不到时返回 null，
-// 由调用方回退到系统 python3，避免因缺少内嵌运行时而整体失败。
+// 由调用方回退到系统 python3，避免因缺少内嵌运行时而整体失败。Windows 无内嵌布局，直接跳过。
 export function resolveEmbeddedPython(): string | null {
+  if (isWindows) return null
   const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
   const candidates = [
     resourcesPath ? path.join(resourcesPath, 'python', 'bin', 'python3.11') : '',
@@ -295,80 +306,36 @@ export function resolveEmbeddedPython(): string | null {
   return executable ?? null
 }
 
-// 在 PATH 中查找系统 python3，找不到返回 null。
+// 在可信搜索路径中查找系统 Python；mac/Linux 找 python3，Windows 找 python.exe / python3.exe。
 function resolveSystemPython(): string | null {
-  const searchPath = commandSearchPath()
-  for (const directory of searchPath.split(path.delimiter).filter(Boolean)) {
-    const candidate = path.join(directory, 'python3')
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate
+  const exeNames = isWindows ? ['python.exe', 'python3.exe'] : ['python3']
+  for (const directory of platform.trustedSearchPath()) {
+    for (const name of exeNames) {
+      const candidate = path.join(directory, name)
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate
+    }
   }
   return null
 }
 
-// 兼容旧调用：优先内嵌，其次系统 python3；都不可用时才报错。
+// 兼容旧调用：优先内嵌，其次系统 Python；都不可用时才报错。
 export function embeddedPythonPath(): string {
   const executable = resolveEmbeddedPython() ?? resolveSystemPython()
-  if (!executable) throw new Error('未找到 Python 运行时：开源版本不内嵌 Python，请先安装系统 python3（如通过 Homebrew 或 python.org）')
-  return executable
-}
-
-function sandboxProfile(roots: string[], allowNetwork = true, readOnlyRoots: string[] = []): string {
-  const canonical = (root: string): string => {
-    try { return fs.realpathSync(root) } catch { return path.resolve(root) }
-  }
-  const readOnly = new Set(readOnlyRoots.map(canonical))
-  const writable = [...new Set(roots.map(canonical).filter((root) => !readOnly.has(root)))]
-  const quote = (value: string) => `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
-  const systemReads = ['/System', '/usr', '/bin', '/sbin', '/opt', '/Library', '/private/etc', '/private/preboot', '/private/var/db', '/dev', '/Applications/WorkBuddy Max.app/Contents/Resources', '/Applications/AI Mate.app/Contents/Resources'].map((root) => `(subpath ${quote(root)})`).join('')
-  const readable = [...writable, ...readOnly, ...systemReads]
-  const readRules = readable.map((root) => `(subpath ${quote(root)})`).join('')
-  const writeRules = writable.map((root) => `(subpath ${quote(root)})`).join('')
-  return `(version 1)(deny default)(allow process*)(allow file-read* ${readRules})(allow file-write* ${writeRules}(literal "/dev/null")(literal "/dev/urandom"))(allow mach-lookup)(allow sysctl-read)${allowNetwork ? '(allow network*)' : ''}`
-}
-
-function visionOcrPath(): string {
-  const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
-  const candidates = [
-    resourcesPath ? path.join(resourcesPath, 'vision-ocr') : '',
-    path.resolve(__dirname, '../../../resources/vision-ocr'),
-  ].filter(Boolean)
-  const executable = candidates.find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile())
-  if (!executable) throw new Error('系统 Vision OCR 组件不完整，请重新安装应用')
+  if (!executable) throw new Error(isWindows
+    ? '未找到 Python 运行时：请从 python.org 或 Microsoft Store 安装 Python，并勾选 Add to PATH'
+    : '未找到 Python 运行时：开源版本不内嵌 Python，请先安装系统 python3（如通过 Homebrew 或 python.org）')
   return executable
 }
 
 async function runVisionOcr(target: string, pages: number[], workspace: string, signal?: AbortSignal): Promise<string> {
-  if (process.platform !== 'darwin') throw new Error('系统 Vision OCR 需要在 macOS 环境中运行')
-  const temporary = await createWorkspaceTemporaryDirectory(workspace, 'ocr-')
-  try {
-    await fs.promises.mkdir(path.join(temporary, 'cache'), { recursive: true })
-    const result = await execFileAsync(visionOcrPath(), ['--input', target, ...pages.flatMap((page) => ['--page', String(page)])], {
-      timeout: 120000,
-      maxBuffer: 20 * 1024 * 1024,
-      shell: false,
-      signal,
-      env: { PATH: '/usr/bin:/bin', HOME: temporary, TMPDIR: temporary, XDG_CACHE_HOME: path.join(temporary, 'cache'), LANG: process.env.LANG || 'en_US.UTF-8' },
-    })
-    return result.stdout.trim()
-  } finally {
-    await fs.promises.rm(temporary, { recursive: true, force: true })
-  }
+  // OCR 完全由平台适配器提供：mac 走随包 Vision 二进制，Windows 走 WinRT，Linux 明确报错（上层回退视觉模型）。
+  return platform.runOcr({ target, pages, workspace, signal })
 }
 
 function commandSearchPath(): string {
-  // Do not inherit the host PATH or enumerate version-manager directories in the
-  // user's home. Agent commands only see trusted system runtimes and app runtimes.
-  return [
-    '/opt/homebrew/bin',
-    '/opt/homebrew/opt/node/bin',
-    '/usr/local/bin',
-    '/usr/local/opt/node/bin',
-    '/opt/local/bin',
-    '/usr/bin',
-    '/bin',
-    '/usr/sbin',
-    '/sbin',
-  ].join(path.delimiter)
+  // 不继承宿主 PATH、不枚举用户家目录下的版本管理器；Agent 命令只见可信系统/应用运行时。
+  // 具体目录由平台适配器提供（mac 与重构前保持一致，Windows 用 System32/Program Files 等）。
+  return platform.trustedSearchPath().join(path.delimiter)
 }
 
 async function searchFiles(query: string, inputPath: unknown, context: LocalToolContext): Promise<string> {
@@ -551,6 +518,10 @@ export async function executeLocalTool(name: string, args: Record<string, unknow
   if (name === 'shell_exec') {
     const command = requiredString(args.command, 'command')
     if (!context.allowHighRisk) validateShellCommand(command)
+    if (isWindows) {
+      // Windows 走 PowerShell：-NoProfile 不加载用户配置，-Command 执行，命令作为单个参数传入（不拼 shell 字符串）。
+      return executeLocalTool('run_command', { command: 'powershell', args: ['-NoProfile', '-NonInteractive', '-Command', command], cwd: typeof args.cwd === 'string' ? args.cwd : undefined, network: args.network !== false }, context)
+    }
     const shell = args.shell === 'bash' ? 'bash' : 'zsh'
     const flags = shell === 'zsh' ? ['-f'] : ['--noprofile', '--norc']
     const resourceLimits = 'ulimit -t 120; ulimit -n 256; ulimit -f 102400; '
@@ -568,13 +539,19 @@ export async function executeLocalTool(name: string, args: Record<string, unknow
   }
   if (name === 'run_command') {
     const command = requiredString(args.command, 'command')
-    if (!['git', 'node', 'npm', 'npx', 'python3', 'zsh', 'bash'].includes(command)) throw new Error('命令不在允许列表中')
+    // 跨平台白名单：POSIX 侧保留 zsh/bash，Windows 侧放行 powershell/pwsh 与 .exe 运行时。
+    const posixCommands = ['git', 'node', 'npm', 'npx', 'python3', 'zsh', 'bash']
+    const windowsCommands = ['git', 'node', 'npm', 'npx', 'python', 'python3', 'powershell', 'pwsh']
+    const allowed = isWindows ? windowsCommands : posixCommands
+    if (!allowed.includes(command)) throw new Error('命令不在允许列表中')
     const argsList = normalizeCommandArguments(args.args)
     if (argsList.some((item) => item.includes('\0'))) throw new Error('命令参数无效')
-    if (!context.allowHighRisk && (command === 'zsh' || command === 'bash')) validateShellCommand(argsList.filter(Boolean).at(-1) ?? '')
+    const isShell = isWindows ? command === 'powershell' || command === 'pwsh' : command === 'zsh' || command === 'bash'
+    if (!context.allowHighRisk && isShell) validateShellCommand(argsList.filter(Boolean).at(-1) ?? '')
     if (command === 'git') validateReadOnlyGit(argsList)
     if (!context.allowHighRisk && ['npm', 'npx'].includes(command) && ['rm', 'uninstall'].includes(argsList[0])) throw new Error('依赖删除命令已被阻止')
-    if (process.platform !== 'darwin' || !fs.existsSync('/usr/bin/sandbox-exec')) throw new Error('当前系统缺少命令沙箱，已阻止执行')
+    // mac 必须有 Seatbelt；Windows/Linux 无内核沙箱，依赖上层白名单 + 工作区边界约束。
+    if (isMac && !fs.existsSync('/usr/bin/sandbox-exec')) throw new Error('当前系统缺少命令沙箱，已阻止执行')
     const cwd = resolveAuthorizedPath(typeof args.cwd === 'string' && args.cwd ? args.cwd : '.', context.workspace, context.roots)
     const dependencyRoot = resolveAuthorizedPath(context.dependencyRoot || path.join('.workbuddy', 'dependencies'), context.workspace, [context.workspace], true)
     const pythonPackages = path.join(dependencyRoot, 'python')
@@ -588,63 +565,75 @@ export async function executeLocalTool(name: string, args: Record<string, unknow
           : await snapshotWorkspaceFiles(context.workspace))
         : new Map<string, WorkspaceFileState>()
       // 内嵌 Python 目录始终解析（即使本次执行的是 zsh/node），用于注入 PATH，
-      // 保证 shell_exec 内的 `python3` 也优先命中内嵌运行时；缺失时回退系统 python3。
+      // 保证 shell_exec 内的 `python3` 也优先命中内嵌运行时；缺失时回退系统 Python。
       const embeddedPythonBin = resolveEmbeddedPython()
-      const embeddedPython = command === 'python3' ? embeddedPythonBin : null
-      const systemPython = command === 'python3' && !embeddedPython ? resolveSystemPython() : null
+      const isPythonCommand = command === 'python3' || (isWindows && command === 'python')
+      const embeddedPython = isPythonCommand ? embeddedPythonBin : null
+      const systemPython = isPythonCommand && !embeddedPython ? resolveSystemPython() : null
       const python = embeddedPython ?? systemPython
-      if (command === 'python3' && !python) {
-        throw new Error('未找到 Python 运行时：开源版本不内嵌 Python，请先安装系统 python3（如通过 Homebrew 或 python.org）后重试')
+      if (isPythonCommand && !python) {
+        throw new Error(isWindows
+          ? '未找到 Python 运行时：请从 python.org 或 Microsoft Store 安装 Python，并勾选 Add to PATH 后重试'
+          : '未找到 Python 运行时：开源版本不内嵌 Python，请先安装系统 python3（如通过 Homebrew 或 python.org）后重试')
       }
       const runtimeBin = await prepareRuntimeBin(temporary)
       const nodeRuntime = ['node', 'npm', 'npx'].includes(command)
       const nodeScript = command === 'npm' ? embeddedNpmCli('npm') : command === 'npx' ? embeddedNpmCli('npx') : undefined
       const shellCommand = await prepareShellCommand(command, argsList, temporary)
-      const pythonArgs = python && argsList[0] === '-c' && argsList[1] ? ['-c', `${pythonRunLimits}${argsList[1]}`, ...argsList.slice(2)] : argsList
+      // Windows 下 python 的 -B 与资源限制参数不适用 POSIX 的 resource 模块，跳过 RLIMIT 前缀。
+      const pythonArgs = python && argsList[0] === '-c' && argsList[1]
+        ? (isWindows ? ['-c', argsList[1], ...argsList.slice(2)] : ['-c', `${pythonRunLimits}${argsList[1]}`, ...argsList.slice(2)])
+        : argsList
       const executableArgs = python ? ['-B', ...pythonArgs] : nodeScript ? [nodeScript, ...argsList] : shellCommand.args
+      // Windows 上裸命令名（git/node/python）需依赖 PATH 解析；node 运行时仍用 Electron 自身。
       const executable = python || (nodeRuntime ? process.execPath : command)
-      const profile = sandboxProfile([...context.roots, context.workspace, temporary, dependencyRoot], args.network !== false, context.sandboxReadOnlyRoots || [])
       let output = { stdout: '', stderr: '' }
-      try {
-        output = await execFileAsync('/usr/bin/sandbox-exec', ['-p', profile, executable, ...executableArgs], {
-          cwd,
-          timeout: 120000,
-          maxBuffer: 8 * 1024 * 1024,
-          shell: false,
-          signal: context.signal,
-          env: {
-            PATH: [
-              runtimeBin,
-              embeddedPythonBin ? path.dirname(embeddedPythonBin) : '',
-              path.join(npmPrefix, 'bin'),
-              commandSearchPath(),
-            ].filter(Boolean).join(path.delimiter),
-            ELECTRON_RUN_AS_NODE: '1',
-            HOME: temporary,
-            TMPDIR: temporary,
-            XDG_CACHE_HOME: path.join(temporary, 'cache'),
-            // PYTHONHOME 仅对内嵌运行时设置；系统 Python 注入会导致解释器初始化失败。
-            PYTHONHOME: embeddedPython ? path.resolve(embeddedPython, '../..') : undefined,
-            // 包目录与 pip 目标仅在内嵌模式下指向托管目录；系统 Python 使用其原生环境。
-            PYTHONPATH: embeddedPython ? pythonPackages : undefined,
-            PYTHONDONTWRITEBYTECODE: '1',
-            PYTHONNOUSERSITE: '1',
-            MPLCONFIGDIR: path.join(temporary, 'matplotlib'),
-            PIP_TARGET: embeddedPython ? pythonPackages : undefined,
-            PIP_CACHE_DIR: path.join(dependencyRoot, 'pip-cache'),
-            PIP_DISABLE_PIP_VERSION_CHECK: '1',
-            LANG: process.env.LANG || 'en_US.UTF-8',
-            GIT_TERMINAL_PROMPT: '0',
-            npm_config_prefix: npmPrefix,
-            npm_config_cache: path.join(dependencyRoot, 'npm-cache'),
-            npm_config_yes: 'false',
-          },
-        })
-      } catch (error) {
-        if (context.signal?.aborted) throw new Error('任务已取消')
-        const processError = error as { code?: number | string; signal?: string; stdout?: string; stderr?: string }
-        if (typeof processError.code !== 'number') throw new Error(processError.signal ? `命令已终止：${processError.signal}` : '沙箱或命令启动失败，请检查运行环境')
-        output = { stdout: processError.stdout || '', stderr: `${processError.stderr || ''}${processError.stderr ? '\n' : ''}命令退出码：${processError.code}` }
+      const writableRoots = [...context.roots, context.workspace, temporary, dependencyRoot]
+      const readonlyRoots = context.sandboxReadOnlyRoots || []
+      const runEnv: NodeJS.ProcessEnv = {
+        PATH: [
+          runtimeBin,
+          embeddedPythonBin ? path.dirname(embeddedPythonBin) : '',
+          isWindows ? npmPrefix : path.join(npmPrefix, 'bin'),
+          commandSearchPath(),
+        ].filter(Boolean).join(path.delimiter),
+        ELECTRON_RUN_AS_NODE: '1',
+        HOME: temporary,
+        TMPDIR: temporary,
+        TEMP: temporary,
+        TMP: temporary,
+        XDG_CACHE_HOME: path.join(temporary, 'cache'),
+        // PYTHONHOME 仅对内嵌运行时设置；系统 Python 注入会导致解释器初始化失败。
+        PYTHONHOME: embeddedPython ? path.resolve(embeddedPython, '../..') : undefined,
+        // 包目录与 pip 目标仅在内嵌模式下指向托管目录；系统 Python 使用其原生环境。
+        PYTHONPATH: embeddedPython ? pythonPackages : undefined,
+        PYTHONDONTWRITEBYTECODE: '1',
+        PYTHONNOUSERSITE: '1',
+        MPLCONFIGDIR: path.join(temporary, 'matplotlib'),
+        PIP_TARGET: embeddedPython ? pythonPackages : undefined,
+        PIP_CACHE_DIR: path.join(dependencyRoot, 'pip-cache'),
+        PIP_DISABLE_PIP_VERSION_CHECK: '1',
+        LANG: process.env.LANG || 'en_US.UTF-8',
+        GIT_TERMINAL_PROMPT: '0',
+        npm_config_prefix: npmPrefix,
+        npm_config_cache: path.join(dependencyRoot, 'npm-cache'),
+        npm_config_yes: 'false',
+      }
+      const result = await platform.execSandboxed({
+        executable,
+        args: executableArgs,
+        cwd,
+        writableRoots,
+        readonlyRoots,
+        allowNetwork: args.network !== false,
+        env: runEnv,
+        timeout: 120000,
+        maxBuffer: 8 * 1024 * 1024,
+        signal: context.signal,
+      })
+      output = {
+        stdout: result.stdout,
+        stderr: result.code && result.code !== 0 ? `${result.stderr}${result.stderr ? '\n' : ''}命令退出码：${result.code}` : result.stderr,
       }
       const afterSnapshot = await collectGeneratedFiles(context.workspace, filesBefore, context.onFile)
       if (context.snapshotCache && context.snapshotCache.workspace === context.workspace) context.snapshotCache.snapshot = afterSnapshot

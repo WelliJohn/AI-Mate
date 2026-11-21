@@ -34,6 +34,9 @@
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder --mac dmg zip",
     "dist:ci": "npm run build && electron-builder --mac dmg zip --publish always",
+    "dist:win": "npm run build && electron-builder --win nsis portable",
+    "dist:win:ci": "npm run build && electron-builder --win nsis portable --publish always",
+    "make:ico": "node scripts/make-ico.mjs resources/icon.png resources/icon.ico",
     "smoke": "electron . --smoke-test",
     "release:verify": "node scripts/verify-release.mjs"
   },
@@ -42,8 +45,9 @@
     "ajv": "^8.20.0",
     "cheerio": "^1.2.0",
     "docx": "^9.5.1",
-    "exceljs": "^4.4.0",
     "electron-updater": "^6.8.11",
+    "exceljs": "^4.4.0",
+    "jimp": "^1.6.1",
     "jszip": "^3.10.2",
     "lucide-react": "^0.468.0",
     "mammoth": "^1.13.0",
@@ -98,7 +102,6 @@
     },
     "files": [
       "out/**/*",
-      "resources/icon.icns",
       "package.json"
     ],
     "extraResources": [
@@ -110,13 +113,21 @@
         ]
       },
       {
-        "from": "resources/vision-ocr",
-        "to": "vision-ocr"
+        "from": "resources",
+        "filter": [
+          "icon.png"
+        ]
       }
     ],
     "mac": {
       "icon": "resources/icon.icns",
       "category": "public.app-category.productivity",
+      "extraResources": [
+        {
+          "from": "resources/vision-ocr",
+          "to": "vision-ocr"
+        }
+      ],
       "extendInfo": {
         "NSMicrophoneUsageDescription": "录音纪要助手需要访问麦克风，将会议录音转写为文稿并生成结构化会议纪要。"
       },
@@ -153,6 +164,45 @@
         "width": 540,
         "height": 380
       }
+    },
+    "win": {
+      "icon": "resources/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "AI-Mate-${version}-${arch}.${ext}",
+      "publish": [
+        {
+          "provider": "github",
+          "releaseType": "release"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AI Mate",
+      "artifactName": "AI-Mate-Setup-${version}-${arch}.${ext}",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "AI-Mate-Portable-${version}-${arch}.${ext}"
     }
   }
 }

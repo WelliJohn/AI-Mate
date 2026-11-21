@@ -117,12 +117,16 @@
 |---|---|---|
 | `AI-Mate-<版本>-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
 | `AI-Mate-<版本>-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-<版本>-*.zip` | 对应架构 | 免安装绿色版，供自动更新与解压即用 |
-| `latest-mac.yml` | — | 应用内更新元数据，普通用户无需下载 |
+| `AI-Mate-Setup-<版本>-x64.exe` | Windows x64（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
+| `AI-Mate-Setup-<版本>-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-<版本>-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `AI-Mate-<版本>-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
-> 当前版本为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如被 Gatekeeper 拦截，
+> macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如被 Gatekeeper 拦截，
 > 请在「系统设置 → 隐私与安全性」中点击「仍要打开」，或对 App 执行：
 > `xattr -dr com.apple.quarantine "/Applications/AI Mate.app"`。
+> Windows 如出现 SmartScreen 提示，选择「更多信息 → 仍要运行」（未购买代码签名证书前的预期行为）。
 
 ### 应用内自动更新
 
@@ -160,9 +164,15 @@
 ```bash
 cd ai-mate-mac
 npm ci
-npm run check     # lint + 类型检查 + 298 个单元/集成测试 + 构建
-npm run dist      # 产出 release/ 下 arm64 与 x64 的 .dmg / .zip 及 latest-mac.yml
+npm run check     # lint + 类型检查 + 单元/集成测试 + 构建
+npm run dist      # macOS：产出 release/ 下 arm64 与 x64 的 .dmg / .zip 及 latest-mac.yml
+npm run dist:win  # Windows：产出 NSIS 安装包、portable 绿色版及 latest.yml（需在 Windows 或 CI 上运行）
 ```
+
+> 同一套 TypeScript 源码通过 `src/main/platform/` 平台抽象层适配两个系统：macOS 走 Seatbelt
+> 沙箱、Vision OCR、sips、textutil；Windows 走白名单 + 工作区边界约束、内置 Windows.Media.Ocr、
+> 纯 JS（jimp）图像转码与 RTF/ODT 文档解析。Windows 的内核级目录沙箱无等价免驱动方案，
+> 因此以应用层白名单与最小权限替代；密钥在 Windows 上经 DPAPI（Electron safeStorage）加密。
 
 ### 方式三：可选的自托管模型网关
 
