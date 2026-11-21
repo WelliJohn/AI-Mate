@@ -67,6 +67,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Ensure published (non-draft) GitHub release exists
+        if: github.event_name == 'push'
+        run: node scripts/ensure-release.mjs
+
       - name: Build & publish x64 (NSIS + portable)
         if: github.event_name == 'push'
         run: npx electron-builder --win nsis portable --x64 --publish always

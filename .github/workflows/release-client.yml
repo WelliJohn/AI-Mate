@@ -57,6 +57,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Ensure published (non-draft) GitHub release exists
+        if: github.event_name == 'push'
+        run: node scripts/ensure-release.mjs
+
       - name: Build & publish arm64 (tag push)
         if: github.event_name == 'push'
         run: npx electron-builder --mac dmg zip --arm64 --publish always
