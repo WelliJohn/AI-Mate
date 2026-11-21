@@ -62,26 +62,25 @@ jobs:
         run: npm run build
 
       - name: Run electron-builder linux publish with debug (capture decision)
-        # 用 linux 目标快速验证发布配置解析与 release 创建逻辑（不产出 mac/win 安装包），
+        # 用 linux 目标快速验证发布配置解析与 release 创建逻辑，
         # --publish always 强制走 getOrCreateRelease -> createRelease 路径。
+        # 日志写到工作目录内（不用 /tmp），确保后续 git 提交能拿到。
         run: |
+          mkdir -p diag-output
           set +e
-          npx electron-builder --linux dir --x64 --publish always --debug > /tmp/eb-diag.log 2>&1
-          echo "electron-builder exit: $?"
-          echo "===== publish/release related log ====="
-          grep -iE "publish|github|release|repository|skipped|creating|owner|token|error|warn" /tmp/eb-diag.log | head -80 || true
+          npx electron-builder --linux dir --x64 --publish always --debug > diag-output/eb-diag.log 2>&1
+          echo "EXIT_CODE=$?" | tee diag-output/exit-code.txt
+          echo "===== tail of electron-builder log ====="
+          tail -40 diag-output/eb-diag.log || true
 
       - name: Commit diagnostic log into repo (bypass Actions log permission)
         run: |
-          mkdir -p /tmp/diag-out
-          cp /tmp/eb-diag.log /tmp/diag-out/eb-diag.log || true
-          # 同时收集环境与解析结果
           {
             echo "GITHUB_REF_TYPE=$GITHUB_REF_TYPE"
             echo "GITHUB_REF_NAME=$GITHUB_REF_NAME"
             echo "GITHUB_REPOSITORY=$GITHUB_REPOSITORY"
             echo "GH_TOKEN length=${#GH_TOKEN}"
-          } > /tmp/diag-out/env.txt
+          } > diag-output/env.txt
           node --input-type=module -e '
           import { getRepositoryInfo } from "./node_modules/app-builder-lib/out/util/repositoryInfo.js";
           import pkg from "./package.json" with { type: "json" };
@@ -89,14 +88,12 @@ jobs:
           const withoutMeta = await getRepositoryInfo(process.cwd(), null, null);
           console.log("with metadata:", JSON.stringify(withMeta && {user:withMeta.user, project:withMeta.project, domain:withMeta.domain}));
           console.log("without metadata:", JSON.stringify(withoutMeta && {user:withoutMeta.user, project:withoutMeta.project}));
-          ' > /tmp/diag-out/repo-info.txt 2>&1 || true
+          ' > diag-output/repo-info.txt 2>&1 || true
           cd ..
           git config user.name "diag-bot"
           git config user.email "diag-bot@users.noreply.github.com"
           git checkout -B diag-output
-          mkdir -p diag-output
-          cp /tmp/diag-out/* diag-output/
-          git add diag-output
+          git add ai-mate-mac/diag-output
           git commit -m "diag: capture electron-builder publish debug log" || echo "nothing to commit"
           git push origin diag-output --force 2>&1 | tail -3
 
