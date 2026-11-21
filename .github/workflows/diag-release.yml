@@ -1,0 +1,86 @@
+name: Diag Release Token
+
+# 临时诊断工作流：定位 electron-builder 静默 skip publishing、GitHub Release 建不出来的根因。
+# 验证完毕后删除本文件。手动触发（workflow_dispatch），不随 tag 自动运行。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show token and git context
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "GITHUB_TOKEN length: ${#GITHUB_TOKEN}"
+          echo "GITHUB_REPOSITORY: $GITHUB_REPOSITORY"
+          echo "GITHUB_REF: $GITHUB_REF"
+          echo "GITHUB_REF_NAME: $GITHUB_REF_NAME"
+          echo "GITHUB_EVENT_NAME: $GITHUB_EVENT_NAME"
+          echo "token prefix: ${GITHUB_TOKEN:0:4}..."
+
+      - name: Probe token identity and permissions via REST
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "--- whoami (token meta) ---"
+          curl -sS -D - -o /tmp/me.json -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" https://api.github.com/user | grep -iE '^HTTP|x-oauth-scopes|x-github' || true
+          echo "--- response body (actions token usually returns null user) ---"
+          head -c 400 /tmp/me.json; echo
+
+      - name: List existing releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          code=$(curl -sS -o /tmp/rel.json -w "%{http_code}" -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=20")
+          echo "list releases HTTP $code"
+          python3 -c "import json;d=json.load(open('/tmp/rel.json'));print('count',len(d) if isinstance(d,list) else d)"
+
+      - name: Attempt to create a diagnostic draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          code=$(curl -sS -o /tmp/create.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases" \
+            -d '{"tag_name":"diag-token-probe","name":"DIAG token probe","draft":true,"body":"temporary diagnostic release"}')
+          echo "create draft release HTTP $code"
+          echo "--- response ---"
+          python3 -c "import json;d=json.load(open('/tmp/create.json'));print(json.dumps({k:d.get(k) for k in ('id','tag_name','draft','message','documentation_url','status')},ensure_ascii=False))"
+          echo "$code" > /tmp/create.code
+          python3 -c "import json;print(json.load(open('/tmp/create.json')).get('id',''))" > /tmp/rel.id || true
+
+      - name: Delete diagnostic draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rel_id=$(python3 -c "import json;print(json.load(open('/tmp/create.json')).get('id',''))" 2>/dev/null || true)
+          if [ -n "$rel_id" ] && [ "$rel_id" != "" ]; then
+            code=$(curl -sS -o /dev/null -w "%{http_code}" -X DELETE \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/$rel_id")
+            echo "delete diagnostic release HTTP $code (id=$rel_id)"
+          else
+            echo "No release id returned; nothing to delete (creation likely failed)."
+          fi
+
+      - name: Delete diagnostic tag if created
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -sS -o /dev/null -w "delete ref HTTP %{http_code}\n" -X DELETE \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/git/refs/tags/diag-token-probe" || true
