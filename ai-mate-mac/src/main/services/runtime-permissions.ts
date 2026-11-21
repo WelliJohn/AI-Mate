@@ -87,6 +87,11 @@ function commandPathInputs(call: ModelToolCall): string[] {
       const cleaned = cleanCommandPath(value)
       if (cleaned.length > 1) values.push(cleaned)
     }
+    // Windows 盘符绝对路径：C:\... 或 C:/...（含反斜杠与正斜杠两种写法）。
+    for (const match of text.matchAll(/(?:^|[\s"'`=(:;,<>])([A-Za-z]:[\\/][^\s"'`;&|<>()]+)/g)) {
+      const cleaned = cleanCommandPath(match[1])
+      if (cleaned.length > 2) values.push(cleaned)
+    }
     for (const match of text.matchAll(/(?:^|[\s"'`=(:;,<>])((?:\.\.\/)+[^\s"'`;&|<>()]*)/g)) {
       const cleaned = cleanCommandPath(match[1])
       if (cleaned) values.push(cleaned)
@@ -101,11 +106,12 @@ function commandPathInputs(call: ModelToolCall): string[] {
 
 function resolveCommandPath(input: string, workspace: string, cwd: string): string {
   let expanded = input
+  // Windows 反斜杠路径统一交给 path 处理；~ 展开在各平台都基于 os.homedir()。
   if (input === '~') expanded = os.homedir()
-  else if (input.startsWith('~/')) expanded = path.join(os.homedir(), input.slice(2))
+  else if (input.startsWith('~/') || input.startsWith('~\\')) expanded = path.join(os.homedir(), input.slice(2))
   else if (input === '$HOME' || input === '${HOME}') expanded = os.homedir()
-  else if (input.startsWith('$HOME/')) expanded = path.join(os.homedir(), input.slice(6))
-  else if (input.startsWith('${HOME}/')) expanded = path.join(os.homedir(), input.slice(8))
+  else if (input.startsWith('$HOME/') || input.startsWith('$HOME\\')) expanded = path.join(os.homedir(), input.slice(6))
+  else if (input.startsWith('${HOME}/') || input.startsWith('${HOME}\\')) expanded = path.join(os.homedir(), input.slice(8))
   return path.isAbsolute(expanded) ? path.resolve(expanded) : path.resolve(cwd, expanded)
 }
 

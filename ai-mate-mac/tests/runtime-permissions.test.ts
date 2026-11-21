@@ -25,6 +25,9 @@ import { normalizePath } from '../src/main/services/security'
 
 // 实际执行 shell（POSIX printf/rm）的用例仅在 macOS 运行；纯授权判断用例保持跨平台。
 const itMac = process.platform === 'darwin' ? it : it.skip
+// 盘符绝对路径（C:\...）的端到端授权语义只在 win32 下成立：POSIX 的 path.isAbsolute
+// 不识别盘符，会把它当相对路径解析，故该用例仅在 Windows 运行。
+const itWin = process.platform === 'win32' ? it : it.skip
 
 let root = ''
 let store: Store
@@ -341,6 +344,21 @@ describe('runtime permissions', () => {
     service.clearSession(current.id)
     await service.authorize(current, call('run_command', { command: 'npm', args: ['uninstall', 'example', fourth] }), [store.defaultWorkspace], true, false)
     expect(requests).toHaveLength(2)
+  })
+
+  itWin('recognizes Windows drive-letter paths in command arguments for authorization', async () => {
+    // 模拟 Windows 上 npm 命令携带 C:\... 工作区外路径：应识别为外部路径并触发授权请求。
+    const requests: PermissionRequest[] = []
+    const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'session' })
+    const current = session()
+    const winPath = 'C:\\Users\\t\\outside-pkg\\package.json'
+    await service.authorize(current, call('run_command', { command: 'npm', args: ['uninstall', 'example', winPath] }), [store.defaultWorkspace], true, false)
+    expect(requests).toHaveLength(1)
+    // 正斜杠形式的盘符路径同样识别。
+    const winPathForward = 'C:/Users/t/another-pkg/package.json'
+    await service.authorize(current, call('run_command', { command: 'npm', args: ['uninstall', 'another', winPathForward] }), [store.defaultWorkspace], true, false)
+    // 同一 session 授权被记忆，不重复弹窗。
+    expect(requests).toHaveLength(1)
   })
 
   it('allows public Python web requests and browser User-Agent strings without prompting', async () => {

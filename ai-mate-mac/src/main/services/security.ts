@@ -10,8 +10,17 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+// Windows 文件系统大小写不敏感，且环境变量（如 %TEMP%）可能携带 8.3 短名
+// （RUNNER~1），而 realpath/homedir 返回长名（runneradmin）。比较归属时统一
+// 规范化为小写，消除大小写差异；短名经 normalizePath 的 realpathSync 展开为长名。
+function comparablePath(value: string): string {
+  const resolved = path.resolve(value)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
 export function insideRoot(candidate: string, root: string): boolean {
-  const relative = path.relative(path.resolve(root), path.resolve(candidate))
+  const relative = path.relative(comparablePath(root), comparablePath(candidate))
+  // Windows 下 path.relative 已基于小写输入计算，结果同样按小写比较分隔符语义。
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))
 }
 
