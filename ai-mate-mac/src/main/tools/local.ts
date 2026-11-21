@@ -139,7 +139,7 @@ interface WorkspaceFileState {
 
 async function snapshotWorkspaceFiles(workspace: string): Promise<Map<string, WorkspaceFileState>> {
   const files = new Map<string, WorkspaceFileState>()
-  const skippedDirectories = new Set(['.git', '.workbuddy', 'node_modules', '__pycache__', 'uploads'])
+  const skippedDirectories = new Set(['.git', '.aimate', 'node_modules', '__pycache__', 'uploads'])
   let visited = 0
   const walk = async (directory: string): Promise<void> => {
     if (visited >= 5000) return
@@ -565,7 +565,7 @@ export async function executeLocalTool(name: string, args: Record<string, unknow
     // mac 必须有 Seatbelt；Windows/Linux 无内核沙箱，依赖上层白名单 + 工作区边界约束。
     if (isMac && !fs.existsSync('/usr/bin/sandbox-exec')) throw new Error('当前系统缺少命令沙箱，已阻止执行')
     const cwd = resolveAuthorizedPath(typeof args.cwd === 'string' && args.cwd ? args.cwd : '.', context.workspace, context.roots)
-    const dependencyRoot = resolveAuthorizedPath(context.dependencyRoot || path.join('.workbuddy', 'dependencies'), context.workspace, [context.workspace], true)
+    const dependencyRoot = resolveAuthorizedPath(context.dependencyRoot || path.join('.aimate', 'dependencies'), context.workspace, [context.workspace], true)
     const pythonPackages = path.join(dependencyRoot, 'python')
     const npmPrefix = path.join(dependencyRoot, 'npm')
     const temporary = await createWorkspaceTemporaryDirectory(context.workspace, 'sandbox-')

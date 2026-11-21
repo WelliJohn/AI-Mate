@@ -20,7 +20,7 @@ afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 describe('QR code generation', () => {
   it('generates a real PNG locally and tracks it as a result file', async () => {
     const files: LocalFileRecord[] = []
-    const result = await executeLocalTool('generate_qr_code', { content: 'https://example.com/workbuddy?id=123', path: 'codes/工作二维码.png', size: 256, margin: 2 }, { workspace: root, roots: [root], allowShell: false, onFile: (file) => files.push(file) })
+    const result = await executeLocalTool('generate_qr_code', { content: 'https://example.com/aimate?id=123', path: 'codes/工作二维码.png', size: 256, margin: 2 }, { workspace: root, roots: [root], allowShell: false, onFile: (file) => files.push(file) })
     const target = path.join(root, 'codes', '工作二维码.png')
     const png = fs.readFileSync(target)
     expect(result).toContain(target)

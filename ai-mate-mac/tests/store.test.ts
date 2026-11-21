@@ -211,7 +211,7 @@ describe('local persistence', () => {
     const context = { workspace: root, roots: [root], allowShell: false }
     const result = await executeLocalTool('python_run', { code: "import os,tempfile,pathlib; directory=tempfile.mkdtemp(); pathlib.Path(directory,'marker.txt').write_text('temporary'); print('COMMAND_TEMP='+directory); print('TMPDIR='+os.environ['TMPDIR'])" }, context)
     const directories = [...result.matchAll(/(?:^|\n)(?:COMMAND_TEMP|TMPDIR)=([^\n]+)/g)].map((match) => match[1].trim())
-    const temporaryRoot = path.join(root, '.workbuddy', 'tmp')
+    const temporaryRoot = path.join(root, '.aimate', 'tmp')
     expect(directories).toHaveLength(2)
     for (const directory of directories) {
       expect(directory.startsWith(`${temporaryRoot}${path.sep}`)).toBe(true)

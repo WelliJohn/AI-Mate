@@ -21,8 +21,8 @@ describe('workspace temporary files', () => {
   it('uses the dedicated tmp directory inside the current workspace', async () => {
     const cloudDocs = await ensureWorkspaceTemporaryDirectory(workspace, 'cloud-docs')
     const command = await createWorkspaceTemporaryDirectory(workspace, 'sandbox-')
-    expect(cloudDocs).toBe(path.join(workspace, '.workbuddy', 'tmp', 'cloud-docs'))
-    expect(command).toContain(`${path.join(workspace, '.workbuddy', 'tmp', 'sandbox-')}`)
+    expect(cloudDocs).toBe(path.join(workspace, '.aimate', 'tmp', 'cloud-docs'))
+    expect(command).toContain(`${path.join(workspace, '.aimate', 'tmp', 'sandbox-')}`)
     expect(fs.statSync(cloudDocs).isDirectory()).toBe(true)
     expect(fs.statSync(command).isDirectory()).toBe(true)
   })

@@ -21,7 +21,7 @@ const researchSkills = new Set(['academy-guide', 'discernment-nudge'])
 function bundledRoot(): string | null {
   const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
   const candidates = [
-    process.env.WORKBUDDY_BUILTIN_SKILLS,
+    process.env.AIMATE_BUILTIN_SKILLS,
     resourcesPath ? path.join(resourcesPath, 'builtin-skills') : undefined,
     path.resolve(process.cwd(), 'resources/builtin-skills'),
   ].filter((candidate): candidate is string => Boolean(candidate))

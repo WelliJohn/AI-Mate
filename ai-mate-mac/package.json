@@ -1,7 +1,7 @@
 {
-  "name": "workbuddy-max",
+  "name": "ai-mate",
   "version": "1.0.0",
-  "description": "Local-first AI workbench for macOS with direct-to-provider and self-hosted gateway modes",
+  "description": "Local-first AI workbench for macOS and Windows with direct-to-provider and self-hosted gateway modes",
   "main": "out/main/index.js",
   "author": {
     "name": "AI Mate",
@@ -94,7 +94,7 @@
     "image-size": "^2.0.4"
   },
   "build": {
-    "appId": "com.workbuddy.max",
+    "appId": "com.aimate.app",
     "productName": "AI Mate",
     "asar": true,
     "directories": {

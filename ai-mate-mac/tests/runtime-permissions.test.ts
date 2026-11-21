@@ -222,7 +222,7 @@ describe('runtime permissions', () => {
     const temporaryRoot = process.platform === 'win32'
       ? normalizePath(process.env.TEMP || process.env.TMP || `${process.env.SystemRoot || 'C:\\Windows'}\\Temp`)
       : normalizePath('/tmp')
-    const temporary = path.join(temporaryRoot, `workbuddy-permission-${process.pid}.txt`)
+    const temporary = path.join(temporaryRoot, `aimate-permission-${process.pid}.txt`)
     for (const operation of [
       call('shell_exec', { command: `printf temporary > ${temporary}` }),
       call('python_run', { code: `from pathlib import Path; Path(${JSON.stringify(temporary)}).write_text('temporary')` }),
@@ -233,7 +233,7 @@ describe('runtime permissions', () => {
       expect(permission.roots).toContain(temporaryRoot)
       expect(permission.sandboxReadOnlyRoots).not.toContain(temporaryRoot)
     }
-    const dangerous = await service.authorize(current, call('shell_exec', { command: `rm -rf ${path.join(temporaryRoot, 'workbuddy-dangerous-example')}` }), [store.defaultWorkspace], true, false)
+    const dangerous = await service.authorize(current, call('shell_exec', { command: `rm -rf ${path.join(temporaryRoot, 'aimate-dangerous-example')}` }), [store.defaultWorkspace], true, false)
     // 临时目录内的清理动作按临时目录放行：不弹窗，但放行时必须带上高风险执行许可，否则执行器会拦截
     expect(dangerous.allowHighRisk).toBe(true)
     expect(requests).toHaveLength(0)
@@ -310,14 +310,14 @@ describe('runtime permissions', () => {
     expect(insideResult.allowHighRisk).toBe(false)
     expect(insideResult.roots).not.toEqual([path.parse(root).root])
     expect(requests).toHaveLength(0)
-    const riskyTarget = path.join(root, 'dangerous-command', 'workbuddy-example')
+    const riskyTarget = path.join(root, 'dangerous-command', 'aimate-example')
     const risky = call('shell_exec', { command: `rm -rf ${riskyTarget}` })
     const approved = await service.authorize(current, risky, [store.defaultWorkspace], true, false)
     expect(approved).toMatchObject({ allowHighRisk: true, fullAccess: false })
     expect(approved.roots).not.toContain(path.parse(current.workspace).root)
     expect(approved.roots).toContain(normalizePath(path.dirname(riskyTarget)))
     await service.authorize(current, risky, [store.defaultWorkspace], true, false)
-    await service.authorize(current, call('shell_exec', { command: `rm -rf ${path.join(root, 'dangerous-command', 'workbuddy-another-example')}`, cwd: store.defaultWorkspace }), [store.defaultWorkspace], true, false)
+    await service.authorize(current, call('shell_exec', { command: `rm -rf ${path.join(root, 'dangerous-command', 'aimate-another-example')}`, cwd: store.defaultWorkspace }), [store.defaultWorkspace], true, false)
     expect(requests).toHaveLength(1)
     await service.authorize(current, call('run_command', { command: 'node', args: ['--version'] }), [store.defaultWorkspace], false, false)
     expect(requests).toHaveLength(1)
@@ -432,7 +432,7 @@ for url in ['https://www.zhaopin.com/jobdetail/CC149250010J41021339602.htm', 'ht
     const requests: PermissionRequest[] = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'deny' })
     const current = session('full')
-    const result = await service.authorize(current, call('shell_exec', { command: 'rm -rf /tmp/workbuddy-example', cwd: root }), [store.defaultWorkspace], false, false)
+    const result = await service.authorize(current, call('shell_exec', { command: 'rm -rf /tmp/aimate-example', cwd: root }), [store.defaultWorkspace], false, false)
     expect(result).toMatchObject({ roots: [path.parse(root).root], allowHighRisk: true, fullAccess: true })
     expect(requests).toHaveLength(0)
     const events: RunEvent[] = []

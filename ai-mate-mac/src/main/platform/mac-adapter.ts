@@ -32,7 +32,7 @@ export class MacAdapter implements PlatformAdapter {
     const readOnly = new Set(readonlyRoots.map(canonical))
     const writable = [...new Set(writableRoots.map(canonical).filter((root) => !readOnly.has(root)))]
     const quote = (value: string) => `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
-    const systemReads = ['/System', '/usr', '/bin', '/sbin', '/opt', '/Library', '/private/etc', '/private/preboot', '/private/var/db', '/dev', '/Applications/WorkBuddy Max.app/Contents/Resources', '/Applications/AI Mate.app/Contents/Resources'].map((root) => `(subpath ${quote(root)})`).join('')
+    const systemReads = ['/System', '/usr', '/bin', '/sbin', '/opt', '/Library', '/private/etc', '/private/preboot', '/private/var/db', '/dev', '/Applications/AI Mate.app/Contents/Resources'].map((root) => `(subpath ${quote(root)})`).join('')
     const readable = [...writable, ...readOnly, ...systemReads]
     const readRules = readable.map((root) => `(subpath ${quote(root)})`).join('')
     const writeRules = writable.map((root) => `(subpath ${quote(root)})`).join('')

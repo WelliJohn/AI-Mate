@@ -35,7 +35,7 @@ let mainWindow: BrowserWindow | null = null
 let mcp: McpManager | undefined
 
 // macOS 应用菜单（关于 / 退出 …）由系统按应用名生成；显式固定产品名，dev 与打包版一致。
-// 数据目录固定为 WorkBuddy Max，跨升级保留本地工作区与配置。
+// 数据目录固定为 AI Mate，跨升级保留本地工作区与配置。
 app.setName('AI Mate')
 
 function createWindow(): void {
@@ -133,9 +133,9 @@ function createWindow(): void {
   }
 }
 
-// Keep the original data location across the AI Mate rebrand so login state and local work survive upgrades.
+// 固定用户数据目录名，保证后续升级时本地工作区、设置与凭证持续保留在同一位置。
 if (!process.argv.some((argument) => argument.startsWith('--user-data-dir'))) {
-  app.setPath('userData', path.join(app.getPath('appData'), 'WorkBuddy Max'))
+  app.setPath('userData', path.join(app.getPath('appData'), 'AI Mate'))
 }
 
 app.whenReady().then(async () => {

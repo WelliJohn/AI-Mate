@@ -553,7 +553,7 @@ export class ToolExecutor {
           allowHighRisk: permission.allowHighRisk,
           fullAccess: permission.fullAccess,
           documentFontScale: settings.documentFontScale,
-          dependencyRoot: path.join(session.workspace, '.workbuddy', 'dependencies'),
+          dependencyRoot: path.join(session.workspace, '.aimate', 'dependencies'),
           signal,
           onFile: (file) => this.trackFile(runId, file),
           snapshotCache: this.snapshotCaches.get(runId),

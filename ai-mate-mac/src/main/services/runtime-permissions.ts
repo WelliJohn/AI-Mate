@@ -291,7 +291,7 @@ export class RuntimePermissionService {
   }
 
   private async authorizeInternal(session: Session, call: ModelToolCall, roots: string[], _allowShell: boolean, _attachmentOnly: boolean, readOnlyRoots: string[]): Promise<PermissionOverrides> {
-    // WorkBuddy-style deny rules have the highest priority, including full mode.
+    // AI Mate deny rules have the highest priority, including full mode.
     const sensitiveTarget = [...pathArguments(call), ...commandPathInputs(call)].find((target) => isSensitivePath(target))
     if (sensitiveTarget || commandText(call).some(containsSensitiveCommandInput)) throw new PermissionDeniedError('密钥、证书和凭证类敏感资源默认禁止访问')
     if (session.permissionMode === 'full') return { roots: [path.parse(session.workspace).root], sandboxReadOnlyRoots: [], allowHighRisk: true, fullAccess: true }

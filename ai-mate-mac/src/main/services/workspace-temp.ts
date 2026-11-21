@@ -12,7 +12,7 @@ import path from 'node:path'
 import { resolveAuthorizedPath } from './security'
 
 export function workspaceTemporaryRoot(workspace: string): string {
-  const root = resolveAuthorizedPath(path.join('.workbuddy', 'tmp'), workspace, [workspace], true)
+  const root = resolveAuthorizedPath(path.join('.aimate', 'tmp'), workspace, [workspace], true)
   fs.mkdirSync(root, { recursive: true, mode: 0o700 })
   return root
 }

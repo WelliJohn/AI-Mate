@@ -111,11 +111,11 @@ describe('office document generation', () => {
     expect(text).not.toContain('由 AI Mate 生成')
   })
   itMac('recognizes PDF text locally with macOS Vision OCR', async () => {
-    const target = await createDocument({ title: 'WORKBUDDY OCR 2026', sections: [{ heading: 'LOCAL VISION TEST', content: 'LOCAL OCR CONTENT 123456' }], format: 'pdf', filename: 'ocr.pdf' }, root, [root])
+    const target = await createDocument({ title: 'AIMATE OCR 2026', sections: [{ heading: 'LOCAL VISION TEST', content: 'LOCAL OCR CONTENT 123456' }], format: 'pdf', filename: 'ocr.pdf' }, root, [root])
     const result = await executeLocalTool('ocr_document', { path: target, pages: [1] }, { workspace: root, roots: [root], allowShell: false })
     expect(result).toContain('macOS Vision')
     expect(result).toContain('"local":true')
-    expect(result).toContain('WORKBUDDY')
+    expect(result).toContain('AIMATE')
     expect(result).toContain('123456')
     const image = path.join(root, 'ocr.png')
     execFileSync('sips', ['-s', 'format', 'png', target, '--out', image])
