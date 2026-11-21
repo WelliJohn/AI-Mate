@@ -15,7 +15,9 @@ on:
 permissions:
   contents: write
 
-# 同一 tag 的重复触发只保留最新一次，避免并发运行互相取消或产生重复 Release。
+# 同一 tag 的 arm64 / x64 矩阵 job 都会向同一个 GitHub Release 上传资产。GitHub Release
+# 并发上传存在竞态：后完成的 job 会用自己的资产清单覆盖 release，删掉其他架构已上传的主文件
+# （只残留 blockmap）。group 不区分 matrix.arch，使两个架构 job 串行发布，杜绝竞态。
 concurrency:
   group: release-mac-${{ github.ref }}
   cancel-in-progress: false

@@ -14,6 +14,13 @@ on:
 permissions:
   contents: write
 
+# 关键：x64 / arm64 矩阵 job 都会向同一个 GitHub Release 上传资产。GitHub Release 的
+# 并发上传存在竞态——后完成的 job 会用自己的资产清单覆盖 release，导致其他架构的主文件
+# 被删除（只残留 blockmap）。这里让同一 tag 的所有 Windows 发布 job 串行执行，杜绝竞态。
+concurrency:
+  group: release-windows-${{ github.ref }}
+  cancel-in-progress: false
+
 defaults:
   run:
     working-directory: ai-mate-mac
