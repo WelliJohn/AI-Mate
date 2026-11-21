@@ -11,67 +11,89 @@
  *   4. 一个都没有则创建正式 release。
  *
  * 仅在 GitHub Actions（tag push）中由工作流调用，依赖内置 GITHUB_TOKEN（contents:write）。
+ * 使用 Node 内置 fetch（Node 18+），不依赖 curl，跨 macOS/Windows 一致。
  */
-import { execFileSync } from 'node:child_process'
 
-function gh(method, path, body) {
-  const args = ['-sS', '-X', method, '-H', 'Authorization: Bearer ' + process.env.GH_TOKEN,
-    '-H', 'Accept: application/vnd.github+json',
-    `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}${path}`]
-  if (body !== undefined) {
-    args.push('-d', JSON.stringify(body))
+const api = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}`
+
+async function request(method, path, body) {
+  const response = await fetch(`${api}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${process.env.GH_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'ai-mate-release-bot',
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (response.status === 204) return null
+  const text = await response.text()
+  let data = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    data = { raw: text }
   }
-  return JSON.parse(execFileSync('curl', args, { encoding: 'utf8' }))
-}
-
-const tag = process.env.GITHUB_REF_NAME
-if (!tag) {
-  console.log('非 tag 触发（GITHUB_REF_NAME 为空），跳过 release 预创建。')
-  process.exit(0)
-}
-if (!process.env.GH_TOKEN) {
-  console.error('缺少 GH_TOKEN，无法确保 release 存在。')
-  process.exit(1)
-}
-
-const releases = gh('GET', '/releases?per_page=100')
-if (!Array.isArray(releases)) {
-  console.error('获取 release 列表失败：', releases)
-  process.exit(1)
-}
-const matching = releases.filter((r) => r.tag_name === tag)
-const published = matching.find((r) => !r.draft)
-
-if (published) {
-  console.log(`已存在正式 release id=${published.id}（tag=${tag}），直接复用。`)
-  process.exit(0)
-}
-
-if (matching.length > 0) {
-  // 只有 draft：把第一个转正，删除其余重复 draft。
-  const [first, ...rest] = matching
-  const turned = gh('PATCH', `/releases/${first.id}`, { draft: false })
-  console.log(`已将 draft release id=${first.id} 转正为正式发布。`)
-  for (const dup of rest) {
-    gh('DELETE', `/releases/${dup.id}`)
-    console.log(`删除重复 draft release id=${dup.id}。`)
+  if (!response.ok) {
+    throw new Error(`${method} ${path} -> HTTP ${response.status}: ${text.slice(0, 300)}`)
   }
-  if (turned.draft === false) process.exit(0)
-  console.error('转正后 release 仍为 draft，异常终止。')
-  process.exit(1)
+  return data
 }
 
-// 不存在任何同名 release：创建正式 release。
-const created = gh('POST', '/releases', {
-  tag_name: tag,
-  name: tag.replace(/^v/, ''),
-  draft: false,
-  prerelease: false,
-  body: 'AI Mate ' + tag.replace(/^v/, '') + ' — 直连优先的双平台（macOS + Windows）本地 AI 工作台。',
-})
-if (created && created.id && created.draft === false) {
+async function main() {
+  const tag = process.env.GITHUB_REF_NAME
+  if (!tag) {
+    console.log('非 tag 触发（GITHUB_REF_NAME 为空），跳过 release 预创建。')
+    return
+  }
+  if (!process.env.GH_TOKEN) {
+    throw new Error('缺少 GH_TOKEN，无法确保 release 存在。')
+  }
+
+  const releases = await request('GET', '/releases?per_page=100')
+  if (!Array.isArray(releases)) {
+    throw new Error(`获取 release 列表失败：${JSON.stringify(releases).slice(0, 300)}`)
+  }
+  const matching = releases.filter((r) => r.tag_name === tag)
+  const published = matching.find((r) => !r.draft)
+
+  if (published) {
+    console.log(`已存在正式 release id=${published.id}（tag=${tag}），直接复用。`)
+    return
+  }
+
+  if (matching.length > 0) {
+    // 只有 draft：把第一个转正，删除其余重复 draft。
+    const [first, ...rest] = matching
+    const turned = await request('PATCH', `/releases/${first.id}`, { draft: false })
+    console.log(`已将 draft release id=${first.id} 转正为正式发布（draft=${turned.draft}）。`)
+    for (const dup of rest) {
+      await request('DELETE', `/releases/${dup.id}`)
+      console.log(`删除重复 draft release id=${dup.id}。`)
+    }
+    if (turned.draft !== false) {
+      throw new Error('转正后 release 仍为 draft，异常终止。')
+    }
+    return
+  }
+
+  // 不存在任何同名 release：创建正式 release。
+  const version = tag.replace(/^v/, '')
+  const created = await request('POST', '/releases', {
+    tag_name: tag,
+    name: version,
+    draft: false,
+    prerelease: false,
+    body: `AI Mate ${version} — 直连优先的双平台（macOS + Windows）本地 AI 工作台。`,
+  })
+  if (!created.id || created.draft !== false) {
+    throw new Error(`创建正式 release 失败：${JSON.stringify(created).slice(0, 300)}`)
+  }
   console.log(`已创建正式 release id=${created.id}（tag=${tag}），electron-builder 将复用它上传资产。`)
-  process.exit(0)
 }
-console.error('创建正式 release 失败：', created)
-process.exit(1)
+
+main().catch((error) => {
+  console.error('ENSURE_RELEASE_FAILED:', error.message)
+  process.exit(1)
+})
