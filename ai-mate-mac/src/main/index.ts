@@ -9,7 +9,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, BrowserWindow, Menu, shell } from 'electron'
+import { app, BrowserWindow, Menu, screen, shell } from 'electron'
 import type { RunEvent } from '../shared/types'
 import { Store } from './services/store'
 import { ModelClient } from './agent/model'
@@ -29,6 +29,7 @@ import { decryptSecret } from './services/safe-vault'
 import { ProviderStore, initProviderVault } from './providers/provider-store'
 import { registerProviderIpc } from './providers/provider-ipc'
 import { migrateLegacyProviders } from './providers/migration'
+import { registerUpdater, silentlyCheckForUpdates } from './updater'
 
 let mainWindow: BrowserWindow | null = null
 let mcp: McpManager | undefined
@@ -38,16 +39,26 @@ let mcp: McpManager | undefined
 app.setName('AI Mate')
 
 function createWindow(): void {
+  const isMac = process.platform === 'darwin'
+  // 根据屏幕可用区域自适应初始尺寸，并兼容 13" 小屏与 Windows 平台。
+  const primary = screen.getPrimaryDisplay().workAreaSize
+  // 截图模式允许通过环境变量指定精确尺寸，用于响应式验证。
+  const shotW = Number(process.env.SHOT_WIDTH || 0)
+  const shotH = Number(process.env.SHOT_HEIGHT || 0)
+  const width = shotW || Math.min(1440, Math.max(940, primary.width - 80))
+  const height = shotH || Math.min(920, Math.max(640, primary.height - 80))
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 920,
-    minWidth: 1100,
-    minHeight: 720,
+    width,
+    height,
+    minWidth: shotW ? Math.min(shotW, 880) : 880,
+    minHeight: shotH ? Math.min(shotH, 600) : 600,
     show: false,
     title: 'AI Mate',
     backgroundColor: '#f7f8fc',
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 18, y: 18 },
+    // macOS 使用内嵌红绿灯；Windows/Linux 回退到系统标题栏，避免无窗口控件。
+    ...(isMac
+      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 18, y: 18 } }
+      : { titleBarStyle: 'default' as const }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -214,8 +225,10 @@ app.whenReady().then(async () => {
   registerCoreIpc(context)
   registerExtensionIpc(context)
   registerProviderIpc({ providers, audit: (entry) => store.audit(entry) })
+  registerUpdater(() => mainWindow)
   credentials.start()
   createWindow()
+  silentlyCheckForUpdates()
   const template: Electron.MenuItemConstructorOptions[] = [
     { role: 'appMenu' },
     { role: 'editMenu' },

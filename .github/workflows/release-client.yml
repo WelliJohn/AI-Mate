@@ -1,0 +1,79 @@
+name: Release Client
+
+# 发布流程：
+#   1. 维护者在 ai-mate-mac/package.json 提升版本号（遵循 semver，如 6.0.1-share）
+#   2. 提交并打 tag：git tag v6.0.1-share && git push origin v6.0.1-share
+#   3. 本工作流在 macOS 上分别构建 arm64 / x64 的 dmg + zip，
+#      electron-builder 自动创建 GitHub Release 并上传 latest-mac.yml（供应用内 electron-updater 检测）。
+on:
+  push:
+    tags:
+      - 'v*'
+  # 允许在 Actions 页面手动触发（不发布，仅验证可构建）。
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: ai-mate-mac
+
+jobs:
+  release:
+    name: Build & Publish (${{ matrix.arch }})
+    runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            chip: Apple Silicon (M 系列)
+          - arch: x64
+            chip: Intel
+    env:
+      # 使用国内镜像加速 Electron / electron-builder 二进制下载，规避网络超时。
+      ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
+      # electron-builder 依据 GH_TOKEN 自动发布到当前仓库的 GitHub Releases。
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ai-mate-mac/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build arm64 & publish
+        if: github.event_name == 'push' && matrix.arch == 'arm64'
+        run: npm run build && npx electron-builder --mac dmg zip --arm64 --publish always
+
+      - name: Build x64 & publish
+        if: github.event_name == 'push' && matrix.arch == 'x64'
+        run: npm run build && npx electron-builder --mac dmg zip --x64 --publish always
+
+      - name: Build without publish (manual dispatch)
+        if: github.event_name == 'workflow_dispatch'
+        run: npm run build && npx electron-builder --mac dmg zip ${{ matrix.arch == 'arm64' && '--arm64' || '--x64' }}
+
+      - name: Verify release manifest & checksums
+        if: github.event_name == 'workflow_dispatch'
+        run: node scripts/verify-release.mjs --require-blockmaps
+
+      - name: Upload artifacts
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-mate-${{ matrix.arch }}
+          path: |
+            ai-mate-mac/release/*.dmg
+            ai-mate-mac/release/*.zip
+            ai-mate-mac/release/latest-mac.yml
+          if-no-files-found: error

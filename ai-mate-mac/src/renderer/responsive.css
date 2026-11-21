@@ -1,0 +1,179 @@
+/*
+ * Copyright (c) 2026 AI Mate
+ * Author: wellijohn1991@gmail.com
+ *
+ * Licensed under the Apache License, Version 2.0.
+ * For commercial licensing, contact: wellijohn1991@gmail.com
+ * Note: "AI Mate" and logo are trademarks, not licensed by Apache 2.0.
+ */
+
+/* ============================================================
+   跨平台 / 响应式适配（macOS + Windows，覆盖窄屏、小高度、高分屏）
+   仅做增量覆盖，基础样式见 styles.css / workbench.css 等。
+   ============================================================ */
+
+:root {
+  --sidebar-width: 232px;
+  --sidebar-collapsed: 80px;
+  --titlebar-height: 34px;
+}
+
+/* Windows / Linux 使用系统标题栏（非 hiddenInset），为顶部预留不同内边距 */
+html[data-platform="win32"] .app-shell,
+html[data-platform="linux"] .app-shell {
+  padding-top: 0;
+}
+html[data-platform="win32"] .titlebar,
+html[data-platform="linux"] .titlebar {
+  display: none;
+}
+
+/* ---------- 大屏（>1400）：适度放宽内容 ---------- */
+@media (min-width: 1600px) {
+  .message-list,
+  .composer,
+  .live-step {
+    max-width: 860px;
+  }
+}
+
+/* ---------- 中屏（≤1280）：收窄侧栏与面板 ---------- */
+@media (max-width: 1280px) {
+  :root { --sidebar-width: 204px; }
+  .app-sidebar { width: 204px; flex-basis: 204px; }
+  .page-container { padding: 28px 24px 40px; }
+  .run-panel { width: 232px; flex-basis: 232px; }
+  .session-panel { width: 176px; flex-basis: 176px; }
+}
+
+/* ---------- 小屏（≤1100）：折叠侧栏为图标态 ---------- */
+@media (max-width: 1100px) {
+  :root { --sidebar-width: var(--sidebar-collapsed); }
+  .app-sidebar {
+    width: var(--sidebar-collapsed);
+    flex-basis: var(--sidebar-collapsed);
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  /* 侧栏文字隐藏，仅留图标 */
+  .app-sidebar .brand > div,
+  .app-sidebar .new-task-button span,
+  .app-sidebar .new-task-button kbd,
+  .app-sidebar .nav-section-label,
+  .app-sidebar .nav-button > span:not(.nav-active-dot),
+  .app-sidebar .settings-link .settings-label,
+  .app-sidebar .privacy-status span,
+  .app-sidebar .provider-entry-copy,
+  .app-sidebar .provider-status-link .status-dot {
+    display: none;
+  }
+  .app-sidebar .brand { justify-content: center; padding: 0; }
+  .app-sidebar .brand .brand-mark { margin: 0; }
+  .app-sidebar .new-task-button {
+    width: 44px;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 0;
+    justify-content: center;
+  }
+  .app-sidebar .nav-button { justify-content: center; padding: 0; }
+  .app-sidebar .provider-status-link {
+    width: 48px;
+    margin: 0 auto;
+    justify-content: center;
+    padding: 9px 0;
+  }
+  .app-sidebar .provider-entry-icon { margin: 0; }
+  .titlebar > span { left: 101px; }
+
+  /* 工作区三栏退化为单主栏，会话/运行面板隐藏（可由后续抽屉承载） */
+  .session-panel,
+  .run-panel,
+  .debug-panel { display: none; }
+
+  .page-header,
+  .page-toolbar { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .workflow-grid,
+  .skill-grid,
+  .agent-grid,
+  .connection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* 设置页：左右布局退化为上下 */
+  .settings-layout { grid-template-columns: 1fr; gap: 14px; }
+  .settings-nav { flex-direction: row; flex-wrap: wrap; position: static; }
+  .settings-nav button { flex: 1 1 auto; min-width: 150px; }
+  .settings-embedded .settings-layout,
+  .settings-page-embedded .settings-layout { grid-template-columns: 1fr; }
+}
+
+/* ---------- 窄屏（≤900）：网格单列、弹层近全屏 ---------- */
+@media (max-width: 900px) {
+  .workflow-grid,
+  .skill-grid,
+  .agent-grid,
+  .connection-grid,
+  .workflow-stats,
+  .schedule-notification-options { grid-template-columns: 1fr; }
+
+  .provider-template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .modal,
+  .modal-wide {
+    width: min(94vw, 680px);
+    max-height: 92vh;
+  }
+  .configuration-modal {
+    width: 96vw;
+    height: 94vh;
+  }
+  .modal-body { padding: 16px; }
+
+  .messages { padding: 96px 18px 20px; }
+  .composer-wrap { padding: 0 14px 10px; }
+  .chat-header { padding: 0 16px; }
+  .suggestion-grid { grid-template-columns: 1fr; }
+
+  .file-layout { grid-template-columns: 1fr; }
+  .file-preview { display: none; }
+}
+
+/* ---------- 极窄屏（≤640，窗口最低宽度附近）---------- */
+@media (max-width: 640px) {
+  .app-sidebar { width: 64px; flex-basis: 64px; padding-left: 6px; padding-right: 6px; }
+  .provider-template-grid { grid-template-columns: 1fr; }
+  .form-grid,
+  .compact-grid { grid-template-columns: 1fr; }
+  .provider-item { flex-direction: column; align-items: stretch; }
+  .provider-item-actions { flex-wrap: wrap; }
+  .modal,
+  .modal-wide { width: 96vw; }
+  .modal-header { padding: 16px; }
+  .user-message { max-width: 92%; }
+}
+
+/* ---------- 矮屏（高度 ≤720）：压缩纵向留白 ---------- */
+@media (max-height: 720px) {
+  .app-sidebar { padding-top: 10px; }
+  .sidebar-brand,
+  .sidebar-brand .brand { height: 40px; }
+  .new-task-button { height: 38px; margin: 9px 0 12px; }
+  .nav-button { height: 36px; }
+  .messages:has(.welcome) { padding-top: 60px; }
+  .welcome h1 { font-size: 23px; }
+  .welcome-symbol { width: 50px; height: 50px; margin-bottom: 12px; }
+  .suggestion-grid { margin-top: 18px; gap: 10px; }
+  .suggestion-grid button { min-height: 84px; }
+  .composer textarea { min-height: 56px; }
+  .configuration-modal { height: 96vh; }
+}
+
+/* ---------- 高分屏 / 字体缩放：保证不出现横向滚动 ---------- */
+.app-shell,
+.app-main,
+.chat-panel,
+.page-container { min-width: 0; }
+* { scrollbar-width: thin; }
+
+/* Windows 下滚动条与聚焦环微调，保持与 macOS 接近的观感 */
+html[data-platform="win32"] ::-webkit-scrollbar { width: 10px; height: 10px; }
+html[data-platform="win32"] ::-webkit-scrollbar-thumb { background: #cfcddb; border: 3px solid transparent; background-clip: padding-box; }

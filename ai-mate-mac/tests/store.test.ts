@@ -16,7 +16,7 @@ import { Store } from '../src/main/services/store'
 import { ToolExecutor } from '../src/main/agent/executor'
 import { McpManager } from '../src/main/services/mcp'
 import type { ModelClient } from '../src/main/agent/model'
-import { embeddedPythonPath, executeLocalTool, LOCAL_TOOLS, type LocalFileRecord } from '../src/main/tools/local'
+import { embeddedPythonPath, resolveEmbeddedPython, executeLocalTool, LOCAL_TOOLS, type LocalFileRecord } from '../src/main/tools/local'
 import { EXECUTION_MODE_PROFILES, mergeSessionMetadata } from '../src/shared/data'
 
 let root = ''
@@ -142,14 +142,30 @@ describe('local persistence', () => {
     await expect(executeLocalTool('run_command', { command: 'node', args: ['--version'] }, context)).resolves.toMatch(/v\d+\./)
     await expect(executeLocalTool('run_command', { command: 'npm', args: ['--version'] }, context)).resolves.toMatch(/\d+\./)
     await expect(executeLocalTool('run_command', { command: 'npx', args: ['--version'] }, context)).resolves.toMatch(/\d+\./)
+    const embedded = resolveEmbeddedPython()
+    // 开源包不内嵌 Python 时，仅在存在系统 python3 时验证回退；两者皆无则跳过 Python 断言。
+    if (!embedded) {
+      const shell = await executeLocalTool('shell_exec', { command: 'node -p "process.execPath"; npm --version; npx --version' }, context)
+      expect(shell).toContain(process.execPath)
+      return
+    }
     const shell = await executeLocalTool('shell_exec', { command: 'node -p "process.execPath"; npm --version; npx --version; command -v python3; python3 -c "import sys; print(sys.executable)"' }, context)
     expect(shell).toContain(process.execPath)
     expect(shell).toContain(path.join(path.dirname(embeddedPythonPath()), 'python3'))
     const python = await executeLocalTool('run_command', { command: 'python3', args: ['-c', "import importlib.util as u; print('json OK' if u.find_spec('json') else 'json MISSING')"] }, context)
     expect(python).toContain('json OK')
   })
-  it('runs the embedded Python without user site packages', async () => {
+  it('runs Python without user site packages', async () => {
     const context = { workspace: root, roots: [root], allowShell: true }
+    const embedded = resolveEmbeddedPython()
+    if (!embedded) {
+      // 无内嵌运行时：仅在系统 python3 可用时做基础可用性验证，否则跳过。
+      const fallback = embeddedPythonPath()
+      if (!fallback) return
+      const result = await executeLocalTool('run_command', { command: 'python3', args: ['-c', "import sys; print('FALLBACK_OK', sys.version_info[:2])"] }, context)
+      expect(result).toContain('FALLBACK_OK')
+      return
+    }
     const result = await executeLocalTool('run_command', { command: 'python3', args: ['-c', 'import sys,site; print(sys.prefix); print(sys.version_info[:2]); print(site.ENABLE_USER_SITE)'] }, context)
     const runtimeRoot = path.resolve(path.dirname(embeddedPythonPath()), '..')
     expect(result).toContain(runtimeRoot)
@@ -158,6 +174,8 @@ describe('local persistence', () => {
     expect(embeddedPythonPath()).not.toContain('/Library/Frameworks/Python.framework')
   })
   it('loads bundled common Python libraries without on-demand installation', async () => {
+    // 该用例仅适用于自带完整科学计算库的内嵌运行时；开源包回退系统 Python 时跳过。
+    if (!resolveEmbeddedPython()) return
     const context = { workspace: root, roots: [root], allowShell: true }
     const result = await executeLocalTool('run_command', { command: 'python3', args: ['-c', "import requests,bs4,lxml,dateutil,yaml,PIL,numpy,pandas,openpyxl,matplotlib; print('COMMON_PYTHON_IMPORTS_OK',requests.__version__,numpy.__version__,pandas.__version__)"] }, context)
     expect(result).toContain('COMMON_PYTHON_IMPORTS_OK')

@@ -3,9 +3,20 @@
   "version": "6.0.0-share",
   "description": "Local-first AI workbench for macOS with direct-to-provider and self-hosted gateway modes",
   "main": "out/main/index.js",
-  "author": "AI Mate",
+  "author": {
+    "name": "AI Mate",
+    "email": "wellijohn1991@gmail.com"
+  },
   "license": "Apache-2.0",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/REPO_OWNER/ai-mate.git"
+  },
+  "homepage": "https://github.com/REPO_OWNER/ai-mate#readme",
+  "bugs": {
+    "url": "https://github.com/REPO_OWNER/ai-mate/issues"
+  },
   "engines": {
     "node": ">=22.12.0"
   },
@@ -22,6 +33,7 @@
     "check": "npm run lint && npm run typecheck && npm run test && npm run build",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder --mac dmg zip",
+    "dist:ci": "npm run build && electron-builder --mac dmg zip --publish always",
     "smoke": "electron . --smoke-test",
     "release:verify": "node scripts/verify-release.mjs"
   },
@@ -31,6 +43,7 @@
     "cheerio": "^1.2.0",
     "docx": "^9.5.1",
     "exceljs": "^4.4.0",
+    "electron-updater": "^6.8.11",
     "jszip": "^3.10.2",
     "lucide-react": "^0.468.0",
     "mammoth": "^1.13.0",
@@ -97,13 +110,6 @@
         ]
       },
       {
-        "from": "resources/python",
-        "to": "python",
-        "filter": [
-          "**/*"
-        ]
-      },
-      {
         "from": "resources/vision-ocr",
         "to": "vision-ocr"
       }
@@ -118,19 +124,27 @@
         {
           "target": "dmg",
           "arch": [
-            "arm64"
+            "arm64",
+            "x64"
           ]
         },
         {
           "target": "zip",
           "arch": [
-            "arm64"
+            "arm64",
+            "x64"
           ]
         }
       ],
       "hardenedRuntime": false,
       "notarize": false,
-      "artifactName": "AI-Mate-${version}-${arch}.${ext}"
+      "artifactName": "AI-Mate-${version}-${arch}.${ext}",
+      "publish": [
+        {
+          "provider": "github",
+          "releaseType": "release"
+        }
+      ]
     },
     "dmg": {
       "title": "AI Mate",

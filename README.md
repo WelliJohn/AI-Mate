@@ -109,6 +109,33 @@
 
 ---
 
+## 📦 下载安装
+
+预编译安装包发布在 [GitHub Releases](../../releases)，无需从源码构建即可使用。
+
+| 资产 | 适用机型 | 说明 |
+|---|---|---|
+| `AI-Mate-<版本>-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-<版本>-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-<版本>-*.zip` | 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `latest-mac.yml` | — | 应用内更新元数据，普通用户无需下载 |
+
+> 当前版本为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如被 Gatekeeper 拦截，
+> 请在「系统设置 → 隐私与安全性」中点击「仍要打开」，或对 App 执行：
+> `xattr -dr com.apple.quarantine "/Applications/AI Mate.app"`。
+
+### 应用内自动更新
+
+应用内置基于 `electron-updater` 的更新器（MIT 许可）。在「偏好设置 → 关于产品 → 软件更新」中
+点击「检查更新」，发现新版本后可一键下载并在重启后安装；更新源即上方 GitHub Releases，
+全程不经过任何后台服务器。你也可以随时在 Releases 页面手动下载新版覆盖安装。
+
+> **关于 Python 能力**：开源版本不内嵌 284MB 的 Python 运行时以减小体积。`python_run` /
+> `shell_exec` 中的 `python3` 会自动回退到系统 Python（推荐 `brew install python` 或从
+> [python.org](https://www.python.org) 安装）；未安装时相关工具会给出明确提示，其余功能不受影响。
+
+---
+
 ## 🚀 快速开始
 
 ### 方式一：纯本地，无需任何后端（推荐首次体验）
@@ -134,7 +161,7 @@
 cd ai-mate-mac
 npm ci
 npm run check     # lint + 类型检查 + 298 个单元/集成测试 + 构建
-npm run dist      # 产出 release/AI-Mate-6.0.0-share-arm64.dmg 与 .zip
+npm run dist      # 产出 release/ 下 arm64 与 x64 的 .dmg / .zip 及 latest-mac.yml
 ```
 
 ### 方式三：可选的自托管模型网关

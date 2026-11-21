@@ -21,8 +21,20 @@ import type {
   ProviderTestInput,
   ProviderHealth,
   RunEvent,
+  UpdateState,
   Workflow,
 } from '../shared/types'
+
+// 暴露运行平台，供渲染层做平台级样式适配（不暴露完整 process 对象）。
+// preload 可能在 <html> 元素创建前执行，需判空并在 DOMContentLoaded 时兜底写入。
+function applyPlatformTag(): void {
+  const root = document.documentElement
+  if (root) root.dataset.platform = process.platform
+  else window.addEventListener('DOMContentLoaded', () => {
+    document.documentElement.dataset.platform = process.platform
+  })
+}
+applyPlatformTag()
 
 const api: DesktopAPI = {
   getBootstrap: () => ipcRenderer.invoke('app:bootstrap'),
@@ -99,6 +111,16 @@ const api: DesktopAPI = {
   testProvider: (input: ProviderTestInput) => ipcRenderer.invoke('providers:test', input),
   fetchProviderModels: (input: ProviderFetchModelsInput) => ipcRenderer.invoke('providers:fetch-models', input),
   probeProvider: (id: string): Promise<ProviderHealth> => ipcRenderer.invoke('providers:probe', id),
+
+  // 应用内自动更新
+  checkForUpdates: (): Promise<UpdateState> => ipcRenderer.invoke('app:check-update'),
+  downloadUpdate: (): Promise<UpdateState> => ipcRenderer.invoke('app:download-update'),
+  quitAndInstall: (): Promise<void> => ipcRenderer.invoke('app:quit-and-install'),
+  onUpdateState: (callback: (state: UpdateState) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: UpdateState): void => callback(state)
+    ipcRenderer.on('app:update-state', listener)
+    return () => ipcRenderer.removeListener('app:update-state', listener)
+  },
 }
 
 contextBridge.exposeInMainWorld('desktop', api)

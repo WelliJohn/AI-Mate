@@ -700,6 +700,20 @@ export interface DesktopAPI {
   testProvider(input: ProviderTestInput): Promise<ModelTestResult>
   fetchProviderModels(input: ProviderFetchModelsInput): Promise<ProviderFetchModelsResult>
   probeProvider(id: string): Promise<ProviderHealth>
+
+  // ===== 应用内自动更新（GitHub Releases） =====
+  checkForUpdates(): Promise<UpdateState>
+  downloadUpdate(): Promise<UpdateState>
+  quitAndInstall(): Promise<void>
+  onUpdateState(callback: (state: UpdateState) => void): () => void
+}
+
+/** 应用内更新的状态快照，由主进程 electron-updater 驱动，渲染层只读展示。 */
+export interface UpdateState {
+  status: 'idle' | 'checking' | 'available' | 'not-available' | 'downloading' | 'downloaded' | 'error'
+  message: string
+  version?: string
+  progress?: number
 }
 
 declare global {

@@ -3,6 +3,28 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 新增（Added）
+
+- **跨平台 / 响应式屏幕适配**：窗口初始尺寸按屏幕可用区自适应，最小尺寸下调至 880×600；
+  新增 `responsive.css`，覆盖 1280 / 1100 / 900 / 640 四档宽度与矮屏，窄屏自动折叠侧栏为
+  图标态、三栏退化为单主栏、设置页改纵向布局；Windows / Linux 自动回退系统标题栏并微调滚动条。
+- **应用内自动更新**：重新引入 `electron-updater`（MIT），在「偏好设置 → 关于产品 → 软件更新」
+  可检查、下载并重启安装 GitHub Releases 上的新版本；启动后静默探测、不强制弹窗、不自动下载。
+- **GitHub Releases 发布流水线**：新增 `release-client.yml`，打 `v*` tag 即在 macOS 上
+  分别构建 arm64 / x64 的 dmg + zip，自动创建 Release 并上传 `latest-mac.yml`。
+- Mac 双架构支持：同时产出 Apple Silicon（arm64）与 Intel（x64）安装包。
+
+### 变更（Changed）
+
+- **嵌入式 Python 改为可选**：开源包不再内嵌 284MB Python 运行时，安装包体积由约 284MB
+  降至约 199MB；`python_run` / `shell_exec` / `run_command` 在缺少内嵌运行时时自动回退系统
+  `python3`，均不可用时给出明确安装指引，其余功能不受影响。
+- `electron-builder` 移除对未入库 `resources/python` 的 `extraResources` 强制引用，
+  全新克隆与 CI 环境可直接构建。
+- 修复 preload 在 `<html>` 元素创建前访问 `document.documentElement` 导致的渲染层白屏问题。
+
 ## [6.0.0-share] — 2026
 
 ### 概览

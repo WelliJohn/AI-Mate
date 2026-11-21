@@ -108,7 +108,7 @@ export const LOCAL_TOOLS: ModelTool[] = [
   { name: 'extract_pdf_pages', description: '使用内置 PDF 库按 1 起始页码提取页面并另存新 PDF，可重排页面，不修改原文件', inputSchema: { type: 'object', properties: { path: { type: 'string' }, output: { type: 'string', description: '新的 .pdf 输出路径' }, pages: { type: 'array', items: { type: 'integer', minimum: 1 }, minItems: 1, maxItems: 500 } }, required: ['path', 'output', 'pages'], additionalProperties: false } },
   { name: 'ocr_document', description: '使用 macOS Vision 在本地识别图片或 PDF 中的文字，支持中英文及常见语言，不上传文件；仅做路径校验、执行审计和离线识别，PDF 默认最多识别前 20 页，也可指定页码', inputSchema: { type: 'object', properties: { path: { type: 'string', description: '授权工作区内的图片或 PDF 路径' }, pages: { type: 'array', items: { type: 'integer', minimum: 1 }, minItems: 1, maxItems: 20, description: '可选 PDF 页码，从 1 开始，最多 20 页' } }, required: ['path'], additionalProperties: false } },
   { name: 'web_fetch', description: '独立只读 HTTP 抓取工具，不调用 Shell 或 curl。通过 GET 拉取远程网页、文本或在线 PDF，自动去除广告、导航、脚本和样式并输出清洗后的 Markdown；默认禁止内网地址，支持重定向、超时重试和下载大小限制。返回 title、url、content、status_code、warning 的 JSON 对象', strict: true, inputSchema: { type: 'object', properties: { url: { type: 'string', description: '完整的 http:// 或 https:// 网页/PDF 地址' }, timeout: { type: 'integer', minimum: 100, maximum: 120000, description: '单次请求超时毫秒数，默认 20000' }, user_agent: { type: 'string', description: '可选 HTTP User-Agent，默认使用基础浏览器 UA' }, max_content_length: { type: 'integer', minimum: 1024, maximum: 20971520, description: '最大下载字节数，默认 5242880，最大 20MB' }, allow_local_urls: { type: 'boolean', description: '是否允许访问内网地址，默认 false；开启属于高风险操作' } }, required: ['url'], additionalProperties: false } },
-  { name: 'python_run', description: '在独立沙箱中运行嵌入式 Python，隔离文件视图、网络可控、资源有限，不依赖本机 Python。参数必须是符合 Schema 的 JSON 对象，不要使用代码围栏；code 是单个非空 Python 代码字符串，换行、双引号和反斜杠必须正确转义；network 默认 true', strict: true, inputSchema: { type: 'object', properties: { code: { type: 'string', description: '完整 Python 代码，不是字符串化 JSON 或代码围栏' }, network: { type: 'boolean', description: '是否允许联网，默认 true' }, cwd: { type: 'string', description: '可选，授权工作区内的执行目录' } }, required: ['code'], additionalProperties: false } },
+  { name: 'python_run', description: '在独立沙箱中运行 Python，隔离文件视图、网络可控、资源有限。开源版本不内嵌 Python，将回退到系统 python3，请确保已安装。参数必须是符合 Schema 的 JSON 对象，不要使用代码围栏；code 是单个非空 Python 代码字符串，换行、双引号和反斜杠必须正确转义；network 默认 true', strict: true, inputSchema: { type: 'object', properties: { code: { type: 'string', description: '完整 Python 代码，不是字符串化 JSON 或代码围栏' }, network: { type: 'boolean', description: '是否允许联网，默认 true' }, cwd: { type: 'string', description: '可选，授权工作区内的执行目录' } }, required: ['code'], additionalProperties: false } },
   { name: 'shell_exec', description: '在独立沙箱中执行 zsh/bash 命令，锁定 cwd、不加载用户环境和别名、检查 sudo/rm -rf/内网扫描等高风险命令；command 为完整 shell 字符串，最大 8MB，超过 256KB 时自动分块拼接为临时脚本并完整执行，不要手动拆散 Shell 语法；node/npm/npx/python3 默认使用应用内嵌运行时；network 默认 true', inputSchema: { type: 'object', properties: { command: { type: 'string', description: '完整 Shell 命令，最大 8MB；超长命令由应用自动分块拼接执行' }, shell: { type: 'string', enum: ['zsh', 'bash'] }, network: { type: 'boolean' }, cwd: { type: 'string' } }, required: ['command'], additionalProperties: false } },
   { name: 'run_command', description: '兼容旧版原子命令工具；优先使用 python_run 或 shell_exec。通过 macOS Seatbelt 沙箱执行受限开发命令（git/node/npm/npx/python3），不使用 shell，网络与宿主机一致，第三方依赖可安装到应用托管目录，禁止其他目录外写入；Node.js、npm、npx 与 Python 均使用应用内嵌运行时', inputSchema: { type: 'object', properties: { command: { type: 'string', enum: ['git', 'node', 'npm', 'npx', 'python3'] }, args: { type: 'array', items: { type: 'string' }, description: '逐项传递的命令参数，不要拼接成 shell 命令' }, cwd: { type: 'string' }, network: { type: 'boolean' } }, required: ['command', 'args'] } },
 ]
@@ -283,14 +283,32 @@ for name, hard in [
     pass
 `
 
-export function embeddedPythonPath(): string {
+// 解析嵌入式 Python 运行时路径；开源包默认不内嵌（284M 不入库），找不到时返回 null，
+// 由调用方回退到系统 python3，避免因缺少内嵌运行时而整体失败。
+export function resolveEmbeddedPython(): string | null {
   const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
   const candidates = [
     resourcesPath ? path.join(resourcesPath, 'python', 'bin', 'python3.11') : '',
     path.resolve(__dirname, '../../../resources/python/bin/python3.11'),
   ].filter(Boolean)
   const executable = candidates.find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile())
-  if (!executable) throw new Error('嵌入式 Python 运行时不完整，请重新安装应用')
+  return executable ?? null
+}
+
+// 在 PATH 中查找系统 python3，找不到返回 null。
+function resolveSystemPython(): string | null {
+  const searchPath = commandSearchPath()
+  for (const directory of searchPath.split(path.delimiter).filter(Boolean)) {
+    const candidate = path.join(directory, 'python3')
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate
+  }
+  return null
+}
+
+// 兼容旧调用：优先内嵌，其次系统 python3；都不可用时才报错。
+export function embeddedPythonPath(): string {
+  const executable = resolveEmbeddedPython() ?? resolveSystemPython()
+  if (!executable) throw new Error('未找到 Python 运行时：开源版本不内嵌 Python，请先安装系统 python3（如通过 Homebrew 或 python.org）')
   return executable
 }
 
@@ -569,7 +587,15 @@ export async function executeLocalTool(name: string, args: Record<string, unknow
           ? context.snapshotCache.snapshot
           : await snapshotWorkspaceFiles(context.workspace))
         : new Map<string, WorkspaceFileState>()
-      const python = command === 'python3' ? embeddedPythonPath() : undefined
+      // 内嵌 Python 目录始终解析（即使本次执行的是 zsh/node），用于注入 PATH，
+      // 保证 shell_exec 内的 `python3` 也优先命中内嵌运行时；缺失时回退系统 python3。
+      const embeddedPythonBin = resolveEmbeddedPython()
+      const embeddedPython = command === 'python3' ? embeddedPythonBin : null
+      const systemPython = command === 'python3' && !embeddedPython ? resolveSystemPython() : null
+      const python = embeddedPython ?? systemPython
+      if (command === 'python3' && !python) {
+        throw new Error('未找到 Python 运行时：开源版本不内嵌 Python，请先安装系统 python3（如通过 Homebrew 或 python.org）后重试')
+      }
       const runtimeBin = await prepareRuntimeBin(temporary)
       const nodeRuntime = ['node', 'npm', 'npx'].includes(command)
       const nodeScript = command === 'npm' ? embeddedNpmCli('npm') : command === 'npx' ? embeddedNpmCli('npx') : undefined
@@ -587,17 +613,24 @@ export async function executeLocalTool(name: string, args: Record<string, unknow
           shell: false,
           signal: context.signal,
           env: {
-            PATH: `${runtimeBin}:${path.dirname(embeddedPythonPath())}:${path.join(npmPrefix, 'bin')}:${commandSearchPath()}`,
+            PATH: [
+              runtimeBin,
+              embeddedPythonBin ? path.dirname(embeddedPythonBin) : '',
+              path.join(npmPrefix, 'bin'),
+              commandSearchPath(),
+            ].filter(Boolean).join(path.delimiter),
             ELECTRON_RUN_AS_NODE: '1',
             HOME: temporary,
             TMPDIR: temporary,
             XDG_CACHE_HOME: path.join(temporary, 'cache'),
-            PYTHONHOME: python ? path.resolve(python, '../..') : undefined,
-            PYTHONPATH: pythonPackages,
+            // PYTHONHOME 仅对内嵌运行时设置；系统 Python 注入会导致解释器初始化失败。
+            PYTHONHOME: embeddedPython ? path.resolve(embeddedPython, '../..') : undefined,
+            // 包目录与 pip 目标仅在内嵌模式下指向托管目录；系统 Python 使用其原生环境。
+            PYTHONPATH: embeddedPython ? pythonPackages : undefined,
             PYTHONDONTWRITEBYTECODE: '1',
             PYTHONNOUSERSITE: '1',
             MPLCONFIGDIR: path.join(temporary, 'matplotlib'),
-            PIP_TARGET: pythonPackages,
+            PIP_TARGET: embeddedPython ? pythonPackages : undefined,
             PIP_CACHE_DIR: path.join(dependencyRoot, 'pip-cache'),
             PIP_DISABLE_PIP_VERSION_CHECK: '1',
             LANG: process.env.LANG || 'en_US.UTF-8',

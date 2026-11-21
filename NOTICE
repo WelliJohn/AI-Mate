@@ -35,6 +35,7 @@ Contact: wellijohn1991@gmail.com
 | vite / rolldown-vite | 构建工具 | MIT |
 | typescript | 类型系统 | Apache-2.0 |
 | electron-builder | 安装包打包 | MIT |
+| electron-updater | 应用内自动更新（GitHub Releases） | MIT |
 | vitest | 单元测试框架 | MIT |
 | lucide-react | 图标库 | ISC |
 | exceljs | Excel 文档处理 | MIT |
