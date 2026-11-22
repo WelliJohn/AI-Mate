@@ -1,29 +1,30 @@
 name: Release Client
 
-# 发布流程：
-#   1. 维护者在 ai-mate-mac/package.json 提升版本号（遵循 semver，如 1.0.1）
-#   2. 提交并打 tag：git tag v1.0.1 && git push origin v1.0.1
-#   3. 本工作流在 macOS 上【同一 job 内顺序】构建 arm64 / x64 的 dmg + zip，
-#      electron-builder 自动创建 GitHub Release 并上传 latest-mac.yml（供应用内 electron-updater 检测）。
+# macOS 发布流程。两种触发方式：
+#   1. push tag v*：自动触发（需仓库 Actions 策略允许 tag 触发）。
+#   2. Actions 页面手动 Run workflow，填写 release_tag（如 v1.0.2）：用于 tag 自动触发被
+#      私有仓库策略挂起时，经人工 dispatch 完成等价发布。
+# 同一 job 内顺序构建 arm64 / x64 的 dmg + zip，electron-builder 增量上传到同一 GitHub Release。
 #
-# 重要：不能用 matrix 并行构建两个架构。并行 job 同时向同一个 GitHub Release 上传会竞态，
-# 后完成的 job 用自身资产清单覆盖 release，删掉其他架构主文件（只残留 blockmap），
-# latest-mac.yml 也只剩最后一个架构。单 job 串行时 electron-builder 增量上传，资产完整累加。
+# 重要：不能用 matrix 并行构建两个架构，否则并发上传同一 Release 会竞态覆盖资产。
 on:
   push:
     tags:
       - 'v*'
-  # 允许在 Actions 页面手动触发（不发布，仅验证可构建）。
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '要发布的 tag（如 v1.0.2），留空则仅构建不发布'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
 
-# 同一 tag 重复触发时串行，避免不同 run 之间也产生发布竞态。
-# 关键：mac 与 Windows 两个发布工作流共用【同一个 group】，使跨工作流的发布也串行，
-# 杜绝两边 electron-builder 并发创建/覆盖同一个 GitHub Release 导致 release 丢失。
+# 同一发布目标串行；mac 与 Windows 工作流按目标 tag 区分并发组，dispatch 与 tag 触发归一。
 concurrency:
-  group: release-client-${{ github.ref }}
+  group: release-mac-${{ inputs.release_tag || github.ref }}
   cancel-in-progress: false
 
 defaults:
@@ -40,9 +41,13 @@ jobs:
       ELECTRON_BUILDER_BINARIES_MIRROR: https://npmmirror.com/mirrors/electron-builder-binaries/
       # electron-builder 依据 GH_TOKEN 自动发布到当前仓库的 GitHub Releases。
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      AIMATE_RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+      AIMATE_RELEASE_PLATFORM: mac
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || '' }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -57,46 +62,59 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Should publish?
+        id: gate
+        run: |
+          if [[ "$AIMATE_RELEASE_TAG" == v* ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "将发布到 tag: $AIMATE_RELEASE_TAG"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "无有效发布 tag，仅构建不发布"
+          fi
+
       - name: Report heartbeat (CI started)
-        if: github.event_name == 'push'
+        if: steps.gate.outputs.run == 'true'
         env:
-          AIMATE_RELEASE_PLATFORM: mac
+          GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
         run: bash scripts/publish-status.sh heartbeat
 
       - name: Ensure published (non-draft) GitHub release exists
-        if: github.event_name == 'push'
+        if: steps.gate.outputs.run == 'true'
+        env:
+          GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
         run: node scripts/ensure-release.mjs
 
-      - name: Build & publish arm64 (tag push)
-        if: github.event_name == 'push'
+      - name: Build & publish arm64
+        if: steps.gate.outputs.run == 'true'
         run: npx electron-builder --mac dmg zip --arm64 --publish always
 
-      - name: Build & publish x64 (tag push)
-        if: github.event_name == 'push'
+      - name: Build & publish x64
+        if: steps.gate.outputs.run == 'true'
         run: npx electron-builder --mac dmg zip --x64 --publish always
 
       - name: Verify published release and record status
-        if: github.event_name == 'push'
+        if: steps.gate.outputs.run == 'true'
         env:
-          AIMATE_RELEASE_PLATFORM: mac
+          GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
         run: node scripts/verify-published.mjs /tmp/release-status/status.md
 
       - name: Publish status branch (observable via git)
-        if: github.event_name == 'push'
+        if: steps.gate.outputs.run == 'true'
         env:
-          AIMATE_RELEASE_PLATFORM: mac
+          GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
         run: bash scripts/publish-status.sh done /tmp/release-status/status.md
 
-      - name: Build without publish (manual dispatch)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Build without publish (no release tag)
+        if: steps.gate.outputs.run == 'false'
         run: npx electron-builder --mac dmg zip --arm64 && npx electron-builder --mac dmg zip --x64
 
-      - name: Verify release manifest & checksums
-        if: github.event_name == 'workflow_dispatch'
+      - name: Verify release manifest & checksums (no release tag)
+        if: steps.gate.outputs.run == 'false'
         run: node scripts/verify-release.mjs --require-blockmaps
 
-      - name: Upload artifacts
-        if: github.event_name == 'workflow_dispatch'
+      - name: Upload artifacts (no release tag)
+        if: steps.gate.outputs.run == 'false'
         uses: actions/upload-artifact@v4
         with:
           name: ai-mate-mac

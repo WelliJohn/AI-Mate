@@ -1,28 +1,31 @@
 name: Release Client (Windows)
 
-# Windows 发布流程（与 macOS 的 release-client.yml 共用同一 tag 触发，产物汇总到同一个 GitHub Release）：
-#   1. 在 ai-mate-mac/package.json 提升版本号
-#   2. git tag v<版本> && git push origin v<版本>
-#   3. 本工作流在 windows-latest 上顺序构建 x64 NSIS 安装包、portable 绿色版与 arm64 安装包，
-#      electron-builder 自动上传到对应 Release，并生成 latest.yml 供 electron-updater 检测。
+# Windows 发布流程（与 macOS 的 release-client.yml 产物汇总到同一个 GitHub Release）。
+# 两种触发方式：
+#   1. push tag v*：自动触发（需仓库 Actions 策略允许 tag 触发）。
+#   2. Actions 页面手动 Run workflow，填写 release_tag（如 v1.0.2）：用于 tag 自动触发被
+#      私有仓库策略挂起时，经人工 dispatch 完成等价发布。
 #
-# 重要：必须在【同一个 job 内顺序】构建各架构，不能用 matrix 并行。多个并行 job 同时向同一个
-# GitHub Release 上传会触发竞态——后完成的 job 用自身资产清单覆盖 release，删掉其他架构的主文件
-# （只残留 blockmap）。单 job 串行时 electron-builder 增量上传，资产会完整累加。
+# 重要：必须在【同一个 job 内顺序】构建各架构，不能用 matrix 并行，否则并发上传同一
+# GitHub Release 会竞态覆盖资产。单 job 串行时 electron-builder 增量上传，资产完整累加。
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: '要发布的 tag（如 v1.0.2），留空则仅构建不发布'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
 
-# 同一 tag 重复触发时串行，避免不同 run 之间也产生发布竞态。
-# 关键：mac 与 Windows 两个发布工作流共用【同一个 group】，使跨工作流的发布也串行，
-# 杜绝两边 electron-builder 并发创建/覆盖同一个 GitHub Release 导致 release 丢失。
+# 同一发布目标串行，避免跨工作流/重跑的发布竞态。dispatch 与 tag 触发按目标 tag 归一。
 concurrency:
-  group: release-client-${{ github.ref }}
+  group: release-windows-${{ inputs.release_tag || github.ref }}
   cancel-in-progress: false
 
 defaults:
@@ -36,9 +39,15 @@ jobs:
     env:
       # electron-builder 依据 GH_TOKEN 自动发布到当前仓库的 GitHub Releases。
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # 统一发布目标 tag：push 触发用 github.ref_name，dispatch 用手填的 release_tag。
+      AIMATE_RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+      AIMATE_RELEASE_PLATFORM: windows
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # dispatch 指定 tag 时检出该 tag，保证构建产物版本与发布目标一致。
+          ref: ${{ inputs.release_tag || '' }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -67,49 +76,68 @@ jobs:
       - name: Build
         run: npm run build
 
+      # 仅当存在有效发布目标 tag（push tag 或 dispatch 填写了 release_tag）时执行发布链路。
+      - name: Should publish?
+        id: gate
+        shell: bash
+        run: |
+          if [[ "$AIMATE_RELEASE_TAG" == v* ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "将发布到 tag: $AIMATE_RELEASE_TAG"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "无有效发布 tag，仅构建不发布"
+          fi
+
       - name: Report heartbeat (CI started)
-        if: github.event_name == 'push'
+        if: steps.gate.outputs.run == 'true'
         shell: bash
         env:
-          AIMATE_RELEASE_PLATFORM: windows
+          GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
         run: bash scripts/publish-status.sh heartbeat
 
       - name: Ensure published (non-draft) GitHub release exists
-        if: github.event_name == 'push'
+        if: steps.gate.outputs.run == 'true'
+        shell: bash
+        env:
+          GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
         run: node scripts/ensure-release.mjs
 
       - name: Build & publish x64 (NSIS + portable)
-        if: github.event_name == 'push'
+        if: steps.gate.outputs.run == 'true'
+        shell: bash
         run: npx electron-builder --win nsis portable --x64 --publish always
 
       - name: Build & publish arm64 (NSIS)
-        if: github.event_name == 'push'
+        if: steps.gate.outputs.run == 'true'
+        shell: bash
         run: npx electron-builder --win nsis --arm64 --publish always
 
       - name: Verify published release and record status
-        if: github.event_name == 'push'
+        if: steps.gate.outputs.run == 'true'
         shell: bash
         env:
-          AIMATE_RELEASE_PLATFORM: windows
+          GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
         run: node scripts/verify-published.mjs /tmp/release-status/status.md
 
       - name: Publish status branch (observable via git)
-        if: github.event_name == 'push'
+        if: steps.gate.outputs.run == 'true'
         shell: bash
         env:
-          AIMATE_RELEASE_PLATFORM: windows
+          GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
         run: bash scripts/publish-status.sh done /tmp/release-status/status.md
 
-      - name: Build without publish (manual dispatch)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Build without publish (no release tag)
+        if: steps.gate.outputs.run == 'false'
+        shell: bash
         run: npx electron-builder --win nsis portable --x64 && npx electron-builder --win nsis --arm64
 
-      - name: Verify release manifest & checksums (manual dispatch)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Verify release manifest & checksums (no release tag)
+        if: steps.gate.outputs.run == 'false'
         run: node scripts/verify-release.mjs
 
-      - name: Upload artifacts (manual dispatch)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Upload artifacts (no release tag)
+        if: steps.gate.outputs.run == 'false'
         uses: actions/upload-artifact@v4
         with:
           name: ai-mate-windows
