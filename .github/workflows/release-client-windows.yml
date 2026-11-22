@@ -95,8 +95,10 @@ jobs:
           git config user.email "release-bot@users.noreply.github.com"
           cd "$RUNNER_TEMP"
           rm -rf release-status-repo
-          git clone --branch release-status --single-branch "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" release-status-repo 2>/dev/null \
-            || (git clone "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" release-status-repo && cd release-status-repo && git checkout --orphan release-status && git rm -rf --cached . >/dev/null 2>&1 || true && cd ..)
+          # 私有仓库二次 clone 必须显式带 GITHUB_TOKEN，否则匿名 HTTPS 会认证失败。
+          AUTH_URL="https://x-access-token:${GITHUB_TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
+          git clone --branch release-status --single-branch "$AUTH_URL" release-status-repo 2>/dev/null \
+            || (git clone "$AUTH_URL" release-status-repo && cd release-status-repo && git checkout --orphan release-status && git rm -rf --cached . >/dev/null 2>&1 || true && cd ..)
           cd release-status-repo
           git checkout release-status 2>/dev/null || git checkout -b release-status
           mkdir -p release-status
