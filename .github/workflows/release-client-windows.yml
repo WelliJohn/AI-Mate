@@ -79,6 +79,26 @@ jobs:
         if: github.event_name == 'push'
         run: npx electron-builder --win nsis --arm64 --publish always
 
+      - name: Verify published release and record status
+        if: github.event_name == 'push'
+        shell: bash
+        run: node scripts/verify-published.mjs /tmp/release-status/status.md
+
+      - name: Publish status branch (observable via git)
+        if: github.event_name == 'push'
+        working-directory: .
+        shell: bash
+        run: |
+          git config user.name "release-bot"
+          git config user.email "release-bot@users.noreply.github.com"
+          git checkout --orphan release-status-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          mkdir -p release-status
+          cp /tmp/release-status/status.md release-status/${GITHUB_REF_NAME}.md
+          git add release-status/${GITHUB_REF_NAME}.md
+          git commit -m "release: status for ${GITHUB_REF_NAME}"
+          git push origin release-status-tmp:release-status --force
+
       - name: Build without publish (manual dispatch)
         if: github.event_name == 'workflow_dispatch'
         run: npx electron-builder --win nsis portable --x64 && npx electron-builder --win nsis --arm64

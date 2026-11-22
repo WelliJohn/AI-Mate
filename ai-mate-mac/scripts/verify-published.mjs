@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+/**
+ * 发布后校验：用 GITHUB_TOKEN 列出当前 tag 对应 Release 的全部资产，校验关键安装包与
+ * 自动更新支撑文件是否齐全，把结果写成 Markdown 清单到指定输出文件，供工作流回写到
+ * release-status 分支（本地可经 git 读取，规避私有仓库匿名 API 404）。
+ *
+ * 用法：node scripts/verify-published.mjs <输出文件路径>
+ * 退出码：关键资产缺失时为 1，便于工作流标记失败。
+ */
+import fs from 'node:fs'
+
+const api = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}`
+const tag = process.env.GITHUB_REF_NAME
+const output = process.argv[2]
+
+if (!tag || !process.env.GH_TOKEN) {
+  console.error('缺少 GITHUB_REF_NAME 或 GH_TOKEN，无法校验发布结果。')
+  process.exit(1)
+}
+
+async function github(pathname) {
+  const response = await fetch(`${api}${pathname}`, {
+    headers: {
+      Authorization: `Bearer ${process.env.GH_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'ai-mate-release-bot',
+    },
+  })
+  if (!response.ok) throw new Error(`GET ${pathname} -> HTTP ${response.status}`)
+  return response.json()
+}
+
+const release = await github(`/releases/tags/${encodeURIComponent(tag)}`)
+const assets = release.assets ?? []
+const names = assets.map((asset) => asset.name).sort()
+
+// 关键资产：双平台安装包 + 自动更新清单与 mac 更新包。
+const required = [
+  'AI-Mate-1.0.0-arm64.dmg',
+  'AI-Mate-1.0.0-x64.dmg',
+  'AI-Mate-Setup-1.0.0-arm64.exe',
+  'AI-Mate-Setup-1.0.0-x64.exe',
+  'AI-Mate-Portable-1.0.0-x64.exe',
+  'latest.yml',
+  'latest-mac.yml',
+]
+const missing = required.filter((name) => !names.includes(name))
+const staleWorkbuddy = names.filter((name) => /workbuddy/i.test(name))
+
+const lines = [
+  `# Release ${tag} 发布校验`,
+  '',
+  `- release id: ${release.id}`,
+  `- draft: ${release.draft}`,
+  `- prerelease: ${release.prerelease}`,
+  `- 资产总数: ${names.length}`,
+  `- 校验时间(UTC): ${new Date().toISOString()}`,
+  '',
+  '## 资产清单',
+  '',
+  ...names.map((name) => {
+    const asset = assets.find((item) => item.name === name)
+    return `- ${name} (${Math.round(asset.size / 1048576)} MB, ${asset.state})`
+  }),
+  '',
+  '## 校验结论',
+  '',
+  `- 关键资产缺失: ${missing.length ? missing.join(', ') : '无'}`,
+  `- workbuddy 残留: ${staleWorkbuddy.length ? staleWorkbuddy.join(', ') : '无'}`,
+  '',
+]
+
+if (output) {
+  fs.mkdirSync(output.slice(0, output.lastIndexOf('/')), { recursive: true })
+  fs.writeFileSync(output, lines.join('\n'))
+}
+console.log(lines.join('\n'))
+
+if (missing.length || staleWorkbuddy.length || release.draft) {
+  process.exit(1)
+}
