@@ -131,12 +131,12 @@
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
-| `AI-Mate-1.0.0-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
-| `AI-Mate-1.0.0-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-Setup-1.0.0-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
-| `AI-Mate-Setup-1.0.0-arm64.exe` | Windows on ARM | ARM64 安装包 |
-| `AI-Mate-Portable-1.0.0-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-1.0.0-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `AI-Mate-1.0.1-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-1.0.1-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-Setup-1.0.1-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
+| `AI-Mate-Setup-1.0.1-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-1.0.1-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `AI-Mate-1.0.1-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
 | `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
 > macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如被 Gatekeeper 拦截，

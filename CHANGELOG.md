@@ -3,6 +3,27 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.0.1] — 2026
+
+首个正式版 1.0.0 的打磨升级，聚焦品牌统一、跨平台稳定性与发布可靠性。
+
+### 变更（Changed）
+
+- **品牌统一为 AI Mate**：npm 包名 `workbuddy-max` → `ai-mate`，应用标识 `com.workbuddy.max`
+  → `com.aimate.app`，用户数据目录、工作区隐藏目录（`.workbuddy` → `.aimate`）、内置技能
+  环境变量、显示名与文档中的旧品牌名全部清理，零旧名称残留。
+- **GitHub 发布流水线加固**：构建前用 `ensure-release` 保证 Release 为正式（非草稿）状态，
+  避免资产上传到草稿后对外不可见；mac 与 Windows 发布改为单 job 内分架构顺序构建并共用
+  并发组，杜绝多任务并发覆盖同一 Release 导致资产丢失；发布后自动校验关键资产并回写状态。
+
+### 修复（Fixed）
+
+- 修复 Windows 盘符路径（`C:\...`）在权限判定中无法识别、8.3 短名（`RUNNER~1`）与
+  大小写差异导致的工作区外路径授权失败。
+- 修复硬编码 macOS 字体路径导致的 Windows/Linux 中文 PDF 乱码，随包分发 OFL 许可的
+  Noto Sans SC TrueType 字体并按运行环境解析。
+- 内嵌 Python 与联网安装类单测改为按环境可用性跳过，CI 全新检出不再因缺少本地运行时而失败。
+
 ## [1.0.0] — 2026
 
 首个正式开源版本。直连优先（direct-first）的双平台本地 AI 工作台，macOS 与 Windows 同源构建。
