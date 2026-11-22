@@ -1,0 +1,27 @@
+name: CI Probe
+on:
+  push:
+    branches: [ci-probe]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Write heartbeat
+        shell: bash
+        run: |
+          git config user.name "release-bot"
+          git config user.email "release-bot@users.noreply.github.com"
+          W="$(mktemp -d)"
+          AUTH="https://x-access-token:${GITHUB_TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
+          git clone --branch release-status --single-branch "$AUTH" "$W/r" 2>/dev/null || { git clone "$AUTH" "$W/r"; cd "$W/r"; git checkout --orphan release-status; git rm -rf --cached . >/dev/null 2>&1||true; cd - >/dev/null; }
+          cd "$W/r"
+          git checkout release-status 2>/dev/null || git checkout -b release-status
+          mkdir -p release-status
+          echo "CI probe OK $(date -u +%Y-%m-%dT%H:%M:%SZ) run ${GITHUB_RUN_ID}" > release-status/ci-probe.md
+          git add release-status/ci-probe.md
+          git commit -m "ci: probe" || true
+          git push origin release-status
