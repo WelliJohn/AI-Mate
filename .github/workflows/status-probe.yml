@@ -1,0 +1,31 @@
+name: Status Write Probe
+
+# 临时诊断：只验证 GITHUB_TOKEN 能否 clone/push 到 release-status 分支。
+# 手动 Run workflow 即可，约 30 秒完成，验证后删除本文件。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-mate-mac
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Write probe via shared script
+        working-directory: ai-mate-mac
+        env:
+          AIMATE_RELEASE_PLATFORM: probe
+          GITHUB_REF_NAME: probe
+        run: bash scripts/publish-status.sh heartbeat
+
+      - name: Show git remote auth result
+        run: |
+          echo "GITHUB_TOKEN length: ${#GITHUB_TOKEN}"
+          echo "server: $GITHUB_SERVER_URL repo: $GITHUB_REPOSITORY"
