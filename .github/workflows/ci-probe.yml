@@ -1,0 +1,43 @@
+name: CI Probe
+
+# 临时探测工作流：验证私有仓库 Actions 是否正常触发，并经 release-status 分支回写信号。
+# 验证后删除本文件。
+on:
+  push:
+    branches:
+      - ci-probe
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Write probe heartbeat
+        shell: bash
+        run: |
+          git config user.name "release-bot"
+          git config user.email "release-bot@users.noreply.github.com"
+          WORK="$(mktemp -d)"
+          AUTH_URL="https://x-access-token:${GITHUB_TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
+          git clone --branch release-status --single-branch "$AUTH_URL" "$WORK/repo" 2>/dev/null || {
+            git clone "$AUTH_URL" "$WORK/repo"
+            cd "$WORK/repo"
+            git checkout --orphan release-status
+            git rm -rf --cached . >/dev/null 2>&1 || true
+            cd - >/dev/null
+          }
+          cd "$WORK/repo"
+          git checkout release-status 2>/dev/null || git checkout -b release-status
+          mkdir -p release-status
+          echo "CI probe OK at $(date -u +%Y-%m-%dT%H:%M:%SZ) run ${GITHUB_RUN_ID}" > release-status/ci-probe.md
+          git add release-status/ci-probe.md
+          git commit -m "ci: probe heartbeat" || true
+          git push origin release-status
