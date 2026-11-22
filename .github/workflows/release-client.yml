@@ -54,7 +54,7 @@ jobs:
         shell: bash
         env:
           GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
-        run: bash ai-mate-mac/scripts/publish-status.sh heartbeat
+        run: bash scripts/publish-status.sh heartbeat
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -131,4 +131,4 @@ jobs:
         env:
           GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
           FAILED_STEP: ${{ steps.*.outcome }}
-        run: bash ai-mate-mac/scripts/publish-status.sh failed
+        run: bash scripts/publish-status.sh failed
