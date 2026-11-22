@@ -71,21 +71,28 @@ jobs:
 
       - name: Verify published release and record status
         if: github.event_name == 'push'
+        env:
+          AIMATE_RELEASE_PLATFORM: mac
         run: node scripts/verify-published.mjs /tmp/release-status/status.md
 
       - name: Publish status branch (observable via git)
         if: github.event_name == 'push'
         working-directory: .
+        shell: bash
         run: |
           git config user.name "release-bot"
           git config user.email "release-bot@users.noreply.github.com"
-          git checkout --orphan release-status-tmp
-          git rm -rf --cached . >/dev/null 2>&1 || true
+          cd "$RUNNER_TEMP"
+          rm -rf release-status-repo
+          git clone --branch release-status --single-branch "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" release-status-repo 2>/dev/null \
+            || (git clone "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" release-status-repo && cd release-status-repo && git checkout --orphan release-status && git rm -rf --cached . >/dev/null 2>&1 || true && cd ..)
+          cd release-status-repo
+          git checkout release-status 2>/dev/null || git checkout -b release-status
           mkdir -p release-status
-          cp /tmp/release-status/status.md release-status/${GITHUB_REF_NAME}.md
-          git add release-status/${GITHUB_REF_NAME}.md
-          git commit -m "release: status for ${GITHUB_REF_NAME}"
-          git push origin release-status-tmp:release-status --force
+          cp /tmp/release-status/status.md "release-status/${GITHUB_REF_NAME}-mac.md"
+          git add "release-status/${GITHUB_REF_NAME}-mac.md"
+          git commit -m "release: mac status for ${GITHUB_REF_NAME}" || echo "no changes"
+          git push origin release-status
 
       - name: Build without publish (manual dispatch)
         if: github.event_name == 'workflow_dispatch'

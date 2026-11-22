@@ -35,23 +35,23 @@ const release = await github(`/releases/tags/${encodeURIComponent(tag)}`)
 const assets = release.assets ?? []
 const names = assets.map((asset) => asset.name).sort()
 
-// 关键资产：双平台安装包 + 自动更新清单与 mac 更新包。
-const required = [
-  'AI-Mate-1.0.0-arm64.dmg',
-  'AI-Mate-1.0.0-x64.dmg',
-  'AI-Mate-Setup-1.0.0-arm64.exe',
-  'AI-Mate-Setup-1.0.0-x64.exe',
-  'AI-Mate-Portable-1.0.0-x64.exe',
-  'latest.yml',
-  'latest-mac.yml',
-]
+// 按当前运行平台分别校验，避免 mac 工作流因 Windows 资产尚未上传而误判失败。
+const platform = process.env.AIMATE_RELEASE_PLATFORM === 'windows' ? 'windows' : 'mac'
+const requiredByPlatform = {
+  mac: ['AI-Mate-1.0.0-arm64.dmg', 'AI-Mate-1.0.0-x64.dmg', 'latest-mac.yml'],
+  windows: ['AI-Mate-Setup-1.0.0-arm64.exe', 'AI-Mate-Setup-1.0.0-x64.exe', 'AI-Mate-Portable-1.0.0-x64.exe', 'latest.yml'],
+}
+// 版本号以 tag（去掉 v 前缀）动态生成，兼容后续版本。
+const version = tag.replace(/^v/, '')
+const required = requiredByPlatform[platform].map((name) => name.replace('1.0.0', version))
 const missing = required.filter((name) => !names.includes(name))
 const staleWorkbuddy = names.filter((name) => /workbuddy/i.test(name))
 
 const lines = [
-  `# Release ${tag} 发布校验`,
+  `# Release ${tag} 发布校验（${platform}）`,
   '',
   `- release id: ${release.id}`,
+  `- 平台: ${platform}`,
   `- draft: ${release.draft}`,
   `- prerelease: ${release.prerelease}`,
   `- 资产总数: ${names.length}`,
