@@ -49,6 +49,13 @@ jobs:
           # dispatch 指定 tag 时检出该 tag，保证构建产物版本与发布目标一致。
           ref: ${{ inputs.release_tag || '' }}
 
+      - name: Report early heartbeat (checkout done)
+        if: github.event_name == 'push' || inputs.release_tag != ''
+        shell: bash
+        env:
+          GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
+        run: bash scripts/publish-status.sh heartbeat
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -88,13 +95,6 @@ jobs:
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "无有效发布 tag，仅构建不发布"
           fi
-
-      - name: Report heartbeat (CI started)
-        if: steps.gate.outputs.run == 'true'
-        shell: bash
-        env:
-          GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
-        run: bash scripts/publish-status.sh heartbeat
 
       - name: Ensure published (non-draft) GitHub release exists
         if: steps.gate.outputs.run == 'true'
@@ -145,3 +145,11 @@ jobs:
             ai-mate-mac/release/*.exe
             ai-mate-mac/release/latest.yml
           if-no-files-found: error
+
+      - name: Report failure to status branch
+        if: failure()
+        shell: bash
+        env:
+          GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
+          FAILED_STEP: ${{ steps.*.outcome }}
+        run: bash ai-mate-mac/scripts/publish-status.sh failed

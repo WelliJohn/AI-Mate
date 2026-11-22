@@ -35,6 +35,11 @@ else
     echo "- 阶段: ${STAGE}"
     echo "- 时间(UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "- 运行: ${GITHUB_RUN_ID:-?} / attempt ${GITHUB_RUN_ATTEMPT:-?}"
+    if [ "$STAGE" = "failed" ]; then
+      echo "- 结果: 失败"
+      echo "- 失败步骤: ${FAILED_STEP:-未知}"
+      echo "- 详情见 Actions 运行 ${GITHUB_SERVER_URL:-}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}"
+    fi
   } > "$OUT"
 fi
 
