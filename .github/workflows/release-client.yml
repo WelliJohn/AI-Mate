@@ -94,6 +94,14 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: npx electron-builder --mac dmg zip --x64 --publish always
 
+      - name: Merge & publish multi-arch update manifest
+        # 两次 electron-builder 各自生成单架构 latest-mac.yml 并互相覆盖，需在全部架构
+        # 构建完成后按本地产物合并出双架构清单，重新上传到 Release，否则另一架构用户收不到更新。
+        if: steps.gate.outputs.run == 'true'
+        env:
+          GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
+        run: node scripts/publish-merged-manifest.mjs --platform mac
+
       - name: Verify published release and record status
         if: steps.gate.outputs.run == 'true'
         env:

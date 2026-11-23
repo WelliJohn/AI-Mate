@@ -47,6 +47,27 @@ const required = requiredByPlatform[platform].map((name) => name.replace('1.0.0'
 const missing = required.filter((name) => !names.includes(name))
 const staleWorkbuddy = names.filter((name) => /workbuddy/i.test(name))
 
+// 自动更新清单必须同时覆盖双架构，否则另一架构用户的应用内更新会静默失效。
+const manifestName = platform === 'mac' ? 'latest-mac.yml' : 'latest.yml'
+const manifestAsset = assets.find((asset) => asset.name === manifestName)
+let manifestProblems = []
+if (manifestAsset) {
+  const manifestResponse = await fetch(manifestAsset.browser_download_url, {
+    headers: { Authorization: `Bearer ${process.env.GH_TOKEN}`, 'User-Agent': 'ai-mate-release-bot' },
+  })
+  if (!manifestResponse.ok) {
+    manifestProblems.push(`${manifestName} 下载失败 HTTP ${manifestResponse.status}`)
+  } else {
+    const text = await manifestResponse.text()
+    const archInManifest = (arch) => text.includes(`-${arch}.`) || text.includes(`-${arch}-`)
+    if (!archInManifest('arm64')) manifestProblems.push(`${manifestName} 缺少 arm64 条目`)
+    if (!archInManifest('x64')) manifestProblems.push(`${manifestName} 缺少 x64 条目`)
+    if (!text.includes(`version: ${version}`)) manifestProblems.push(`${manifestName} 版本号不是 ${version}`)
+  }
+} else {
+  manifestProblems.push(`${manifestName} 资产不存在`)
+}
+
 const lines = [
   `# Release ${tag} 发布校验（${platform}）`,
   '',
@@ -67,6 +88,7 @@ const lines = [
   '## 校验结论',
   '',
   `- 关键资产缺失: ${missing.length ? missing.join(', ') : '无'}`,
+  `- 自动更新清单: ${manifestProblems.length ? manifestProblems.join('；') : '双架构条目齐全，版本号正确'}`,
   `- workbuddy 残留: ${staleWorkbuddy.length ? staleWorkbuddy.join(', ') : '无'}`,
   '',
 ]
@@ -77,6 +99,6 @@ if (output) {
 }
 console.log(lines.join('\n'))
 
-if (missing.length || staleWorkbuddy.length || release.draft) {
+if (missing.length || manifestProblems.length || staleWorkbuddy.length || release.draft) {
   process.exit(1)
 }
