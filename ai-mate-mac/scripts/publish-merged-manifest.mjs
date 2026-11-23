@@ -96,9 +96,13 @@ async function main() {
   const archs = new Set(onDisk.map((name) => (/-arm64\./.test(name) ? 'arm64' : 'x64')))
   assert(archs.has('arm64') && archs.has('x64'), `产物未覆盖双架构（当前：${[...archs].join(',') || '无'}），拒绝发布残缺清单`)
   if (platform === 'windows') {
+    // Windows 目标：NSIS x64 + NSIS arm64 + portable x64（portable 仅 x64，共 3 个产物）。
     assert(onDisk.some((name) => name.startsWith('AI-Mate-Portable-')), '缺少 Windows portable 绿色版产物')
+    assert(onDisk.length === 3, `Windows 预期 3 个产物（Setup x64/arm64 + Portable x64），实际：${onDisk.join(', ') || '无'}`)
+  } else {
+    // macOS 目标：dmg + zip 各两个架构（共 4 个产物）。
+    assert(onDisk.length === 4, `macOS 预期 4 个产物（dmg/zip × arm64/x64），实际：${onDisk.join(', ') || '无'}`)
   }
-  assert(onDisk.length >= 4, `预期至少 4 个平台产物，实际仅找到：${onDisk.join(', ') || '无'}`)
 
   // 以磁盘产物为准重建 files（保留 electron-builder 原条目的其余字段无意义，统一重算）。
   const primaryName = manifest.path

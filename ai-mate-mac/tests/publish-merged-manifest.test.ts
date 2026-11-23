@@ -99,6 +99,29 @@ describe('publish-merged-manifest（--dry-run）', () => {
     expect(() => run(['--platform', 'windows', '--dry-run'])).toThrow(/portable/)
   })
 
+  it('Windows 平台合并 3 个产物（Setup x64/arm64 + Portable x64）', () => {
+    fs.rmSync(path.join(root, 'AI-Mate-1.1.1-arm64.dmg'))
+    fs.rmSync(path.join(root, 'AI-Mate-1.1.1-arm64.zip'))
+    fs.rmSync(path.join(root, 'AI-Mate-1.1.1-x64.dmg'))
+    fs.rmSync(path.join(root, 'AI-Mate-1.1.1-x64.zip'))
+    fs.writeFileSync(path.join(root, 'latest.yml'), YAML.stringify({
+      version: '1.1.1',
+      files: [{ url: 'AI-Mate-Setup-1.1.1-arm64.exe' }],
+      path: 'AI-Mate-Setup-1.1.1-arm64.exe',
+    }))
+    fs.writeFileSync(path.join(root, 'AI-Mate-Setup-1.1.1-arm64.exe'), 'a')
+    fs.writeFileSync(path.join(root, 'AI-Mate-Setup-1.1.1-x64.exe'), 'b')
+    fs.writeFileSync(path.join(root, 'AI-Mate-Portable-1.1.1-x64.exe'), 'c')
+    const output = run(['--platform', 'windows', '--dry-run'])
+    expect(output).toContain('MANIFEST_MERGED')
+    const manifest = YAML.parse(fs.readFileSync(path.join(root, 'latest.yml'), 'utf8'))
+    expect(manifest.files.map((f: { url: string }) => f.url).sort()).toEqual([
+      'AI-Mate-Portable-1.1.1-x64.exe',
+      'AI-Mate-Setup-1.1.1-arm64.exe',
+      'AI-Mate-Setup-1.1.1-x64.exe',
+    ])
+  })
+
   it('平台参数非法时直接失败', () => {
     expect(() => run(['--platform', 'linux', '--dry-run'])).toThrow(/--platform/)
   })
