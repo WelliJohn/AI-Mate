@@ -1,6 +1,6 @@
 {
   "name": "ai-mate",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Local-first AI workbench for macOS and Windows with direct-to-provider and self-hosted gateway modes",
   "main": "out/main/index.js",
   "author": {

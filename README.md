@@ -18,15 +18,30 @@
 [![Electron](https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge&logo=electron)](./ai-mate-mac)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-22c55e?style=for-the-badge)](./CONTRIBUTING.md)
 
+[![Latest Release](https://img.shields.io/github/v/release/WelliJohn/AI-Mate?style=for-the-badge&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=7c3aed)](https://github.com/WelliJohn/AI-Mate/releases/latest)
+[![Total Downloads](https://img.shields.io/github/downloads/WelliJohn/AI-Mate/total?style=for-the-badge&logo=github&label=%E4%B8%8B%E8%BD%BD%E9%87%8F)](https://github.com/WelliJohn/AI-Mate/releases)
+[![GitHub Stars](https://img.shields.io/github/stars/WelliJohn/AI-Mate?style=for-the-badge&logo=github&label=Stars&color=FFD866)](https://github.com/WelliJohn/AI-Mate/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/WelliJohn/AI-Mate?style=for-the-badge&logo=github&label=Forks)](https://github.com/WelliJohn/AI-Mate/network/members)
+[![GitHub Issues](https://img.shields.io/github/issues/WelliJohn/AI-Mate?style=for-the-badge&logo=github&label=Issues&color=22c55e)](https://github.com/WelliJohn/AI-Mate/issues)
+[![GitHub Contributors](https://img.shields.io/github/contributors/WelliJohn/AI-Mate?style=for-the-badge&label=%E8%B4%A1%E7%8C%AE%E8%80%85)](https://github.com/WelliJohn/AI-Mate/graphs/contributors)
+
 <br/>
 
-**[⬇️ 下载安装](#-下载安装)** · **[🚀 快速开始](#-快速开始)** · **[🧩 能力总览](#-能力总览)** · **[🏗️ 架构文档](./docs)** · **[🤝 贡献指南](./CONTRIBUTING.md)**
+**[⬇️ 下载安装](#-下载安装)** · **[🚀 快速开始](#-快速开始)** · **[🧩 能力总览](#-能力总览)** · **[🆚 和同类产品怎么选](#-和同类产品怎么选)** · **[❓ FAQ](#-faq)** · **[🏗️ 架构文档](./docs)** · **[🤝 贡献指南](./CONTRIBUTING.md)**
 
 <br/>
 
 <img src="./docs/assets/workbench.png" alt="AI Mate 智能办公工作台" width="820" />
 
 <sub>💬 多模型对话 · 🤖 Agent 工具调用 · 📄 文档生产 · 🔐 全本地运行</sub>
+
+<br/>
+
+<sub>
+<b>开源免费 · 本地优先的 AI 客户端与大模型工作台</b>：
+AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务、MCP 应用连接、
+10 家主流大模型厂商直连（OpenAI 兼容）· macOS + Windows 双平台 · Apache 2.0
+</sub>
 
 </div>
 
@@ -48,6 +63,24 @@
 
 > 一句话：**这是一个真正属于你的、可离线、可审计、可二次开发的本地 AI 工作台。**
 
+### ⏱️ 30 秒上手
+
+1. **[下载安装](https://github.com/WelliJohn/AI-Mate/releases/latest)**（macOS / Windows 双平台，免配置）
+2. 打开后在首启引导里挑一个厂商模板 → **粘贴你的 API Key** → 点「测试连接」
+3. 开始对话、丢文件给 Agent、让它直接产出 Word / PPT / Excel / PDF
+
+> 没有 Key？装个 [Ollama](https://ollama.com) 跑本地模型，**一分钱不花**也能完整体验。
+
+### 🙋 这个项目适合谁
+
+| 你是… | 你会得到 |
+|---|---|
+| **隐私敏感的个人用户** | 对话与文件不离开电脑，Key 进系统密钥箱 |
+| **想省订阅费的重度用户** | 只用自己的模型额度，不按席位/积分二次收费 |
+| **开发者 / 二次开发者** | Apache 2.0 全开源，Provider 抽象可扩展任意端点 |
+| **小团队** | 可选自托管网关：统一 Key、统一出口、模型别名治理 |
+| **想跑本地模型的人** | 一键接入 Ollama，断网可用 |
+
 ### 🎯 一图看懂核心亮点
 
 <div align="center">
@@ -57,6 +90,14 @@
 | Key 经系统密钥箱加密<br>数据全程不出本机 | 10 家云端厂商 / Ollama<br>任意 OpenAI 兼容端点 | macOS + Windows<br>同一套源码同源构建 | 内置应用内更新<br>一键下载重启安装 |
 
 </div>
+
+---
+
+## 📣 最近更新（v1.1.1）
+
+- 🛠️ 修复应用内自动更新清单的多架构覆盖问题，Apple Silicon / Intel 与 Windows x64 / ARM 现在都能正确收到更新
+- 🆕 **7 家直连厂商模板**：腾讯云（混元 TokenHub）、Kimi、智谱 GLM、MiniMax、百度千帆、华为云盘古、小米 MiMo —— 粘贴 Key 即用，地址与模型名按官方文档逐条核对
+- 📦 完整记录见 [CHANGELOG.md](./CHANGELOG.md)
 
 ---
 
@@ -101,6 +142,26 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ---
 
+## 🆚 和同类产品怎么选
+
+不吹不黑，直接给结论（对比基于各产品公开文档，出入欢迎提 Issue 勘误）：
+
+| 你想要的 | 官方桌面端<br>(ChatGPT / Claude 等) | 通用聊天客户端<br>(Chatbox / Cherry Studio 等) | **AI Mate** |
+|---|---|---|---|
+| 需要注册登录 | ✅ 必须 | ❌ 大多不用 | ❌ **不用** |
+| 换模型/自带 Key | ❌ 锁定单一厂商 | ✅ 支持 | ✅ **10 家厂商模板 + 任意兼容端点** |
+| 本地模型（Ollama） | ❌ | ✅ 支持 | ✅ 支持 |
+| Agent 读写本地文件 | 有限 | 有限 / 依赖插件 | ✅ **内置工作区 + 三级权限沙箱** |
+| 直接生成 Word/PPT/Excel/PDF | ❌ | 部分支持 | ✅ **内置文档技能** |
+| 工作流 / 定时任务 / AI 团队 | ❌ | 部分支持 | ✅ **内置** |
+| MCP 外部工具接入 | 有限 | 部分支持 | ✅ 支持 |
+| 团队统一 Key 网关 | ❌ | ❌ | ✅ 可选自托管网关 |
+| 开源可自部署 | ❌ | 部分 | ✅ **Apache 2.0** |
+
+**一句话选型**：只聊天 → 任选其一；想要「聊天 + Agent + 办公产出 + 自动化」四合一且数据不出本机 → AI Mate。
+
+---
+
 ## 🖼️ 产品预览
 
 ### 首启模型服务引导
@@ -128,16 +189,17 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 📦 下载安装
 
-预编译安装包发布在 [GitHub Releases](https://github.com/WelliJohn/AI-Mate/releases)，无需从源码构建即可使用。
+**👉 [点此下载最新版 v1.1.1](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
+双击即用，无需注册、无需配置服务器。也可持续从 [全部 Release](https://github.com/WelliJohn/AI-Mate/releases) 获取历史版本。
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
-| `AI-Mate-1.0.2-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
-| `AI-Mate-1.0.2-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-Setup-1.0.2-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
-| `AI-Mate-Setup-1.0.2-arm64.exe` | Windows on ARM | ARM64 安装包 |
-| `AI-Mate-Portable-1.0.2-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-1.0.2-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `AI-Mate-1.1.1-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-1.1.1-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-Setup-1.1.1-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
+| `AI-Mate-Setup-1.1.1-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-1.1.1-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `AI-Mate-1.1.1-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
 | `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
 > macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如被 Gatekeeper 拦截，
@@ -259,6 +321,31 @@ CI 中的 License Check 工作流会自动拦截强 Copyleft 依赖，守护合�
 
 ---
 
+## ❓ FAQ
+
+**Q：收费吗？有隐藏成本吗？**
+客户端完全免费开源（Apache 2.0）。唯一的开销是你自己的模型 Token 费——用哪家的 Key 就走哪家的账单，我们不抽成、不卖积分。
+
+**Q：我的对话和文件会被上传吗？**
+不会。没有后端、没有账号体系，会话、文件、审计日志全部落在本机 `userData`，Key 用系统密钥箱（macOS Keychain / Windows DPAPI）加密存储。你可以拔网线验证。
+
+**Q：必须有 API Key 吗？**
+不是。装 [Ollama](https://ollama.com) 即可本地免费跑模型；或接入自托管网关。用云厂商 Key 时也只直连厂商官方端点。
+
+**Q：支持哪些模型厂商？**
+阿里云百炼、火山方舟、DeepSeek、腾讯云、Kimi、智谱、MiniMax、百度千帆、华为云、小米、本地 Ollama、自托管网关，以及任意 OpenAI 兼容端点——都是预置模板，粘贴 Key 即用。
+
+**Q：macOS 和 Windows 功能一致吗？**
+同一套 TypeScript 源码同源构建，仅在命令沙箱、OCR、图像转码等系统能力上走平台适配层，功能清单一致。
+
+**Q：支持 Linux 吗？**
+暂无官方安装包；平台抽象层已预留，欢迎 PR（见 [CONTRIBUTING.md](./CONTRIBUTING.md)）。
+
+**Q：企业能商用吗？**
+可以。依赖全为宽松许可、无强 Copyleft（见下文「依赖干净，可放心商用」）；需要商业授权或专属支持见「许可证」一节。
+
+---
+
 ## 🤝 加入社区
 
 欢迎 Star ⭐、提 Issue 与 Pull Request！
@@ -267,6 +354,12 @@ CI 中的 License Check 工作流会自动拦截强 Copyleft 依赖，守护合�
 - 🔒 安全漏洞：**请勿公开提 Issue**，按 [SECURITY.md](./SECURITY.md) 私下披露
 - 📝 贡献代码：先读 [CONTRIBUTING.md](./CONTRIBUTING.md) 与 [CLA.md](./CLA.md)，提交即表示同意以 Apache 2.0 授权
 - 🌈 社区公约：见 [Code of Conduct](./CODE_OF_CONDUCT.md)
+- 🗺️ 版本路线与已发布能力：见 [CHANGELOG.md](./CHANGELOG.md) 与 [Releases](https://github.com/WelliJohn/AI-Mate/releases)
+
+### 💡 没有想法也能帮忙
+
+点个 Star、转发给需要的人、或者在 Issues 里说一句「我在 ×× 平台用起来有个问题」——
+对开源项目来说，**Star 数直接决定它能被多少人搜到**。
 
 <div align="center">
 
@@ -274,7 +367,13 @@ CI 中的 License Check 工作流会自动拦截强 Copyleft 依赖，守护合�
 
 欢迎点 Star 让更多人看到它，也欢迎 Issue 与 PR 一起把它做得更好。
 
-👉 **[点亮 Star](https://github.com/WelliJohn/AI-Mate)** · **[下载最新版本](https://github.com/WelliJohn/AI-Mate/releases)**
+👉 **[点亮 Star](https://github.com/WelliJohn/AI-Mate/stargazers)** · **[下载最新版本](https://github.com/WelliJohn/AI-Mate/releases/latest)** · **[Watch 追踪更新](https://github.com/WelliJohn/AI-Mate/releases)**
+
+<br/>
+
+<img src="https://api.star-history.com/svg?repos=WelliJohn/AI-Mate&type=Date" alt="Star History Chart" width="760" />
+
+<sub>📈 Star History · 感谢每一位 Star 的朋友</sub>
 
 <br/>
 

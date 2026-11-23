@@ -3,6 +3,20 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.1.1] — 2026
+
+纯发布工程修复版本，应用功能与 1.1.0 完全一致。
+
+### 修复（Fixed）
+
+- 修复应用内自动更新清单被单架构覆盖的问题：工作流按架构串行构建时，后一次
+  electron-builder 生成的单架构 `latest-mac.yml` / `latest.yml` 会覆盖前一次，
+  导致 1.1.0 的 Release 上 macOS 清单只剩 x64、Windows 清单只剩 arm64，另一架构用户
+  （含主流的 Apple Silicon 与 Windows x64）无法通过应用内更新发现新版本。
+- 新增 `publish-merged-manifest.mjs`：双架构构建完成后按本地产物合并清单（重算
+  SHA-512 / size、校验双架构覆盖），经 Release Assets API 删旧传新；发布后校验
+  脚本增加「清单必须同时包含 arm64 与 x64 条目」断言，残缺清单直接判失败。
+
 ## [1.1.0] — 2026
 
 ### 新增（Added）
