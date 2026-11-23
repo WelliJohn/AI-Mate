@@ -275,7 +275,7 @@ export default function App() {
           <span className="provider-entry-icon"><Bot size={15} /></span>
           <span className="provider-entry-copy">
             <span className="settings-label">{hasProvider ? `${activeProvider?.name} · ${activeModelLabel}` : '配置模型服务'}</span>
-            <small>{hasProvider ? '点击管理或切换' : '添加百炼 / 火山 / DeepSeek / Ollama'}</small>
+            <small>{hasProvider ? '点击管理或切换' : '添加百炼 / 腾讯云 / Kimi / 智谱 / Ollama'}</small>
           </span>
           {hasProvider && <span className="status-dot pulse" />}
         </button>
@@ -306,7 +306,7 @@ export default function App() {
         <div className="onboarding-trust">
           <span><ShieldCheck size={14} /> 密钥本地加密</span>
           <span><CheckCircle2 size={14} /> 无登录 / 无后台依赖</span>
-          <span><Bot size={14} /> 支持百炼 · 火山 · DeepSeek · Ollama</span>
+          <span><Bot size={14} /> 支持百炼 · 火山 · DeepSeek · 腾讯云 · Kimi · 智谱 · MiniMax · 千帆 · 华为云 · 小米 · Ollama</span>
         </div>
         <ProviderPanel notify={notify} onChanged={(list) => handleProvidersChange(list)} />
         <div className="onboarding-footer">

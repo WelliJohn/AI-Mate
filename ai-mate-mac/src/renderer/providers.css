@@ -111,6 +111,13 @@
 .tpl-dashscope { --tpl-color: #3b82c4; --tpl-bg: #e9f3fc; --tpl-accent: linear-gradient(90deg,#5aa0dd,#3b82c4); }
 .tpl-volcengine { --tpl-color: #d9633a; --tpl-bg: #fdeee7; --tpl-accent: linear-gradient(90deg,#ef8a63,#d9633a); }
 .tpl-deepseek { --tpl-color: #4a7bd1; --tpl-bg: #eaf0fd; --tpl-accent: linear-gradient(90deg,#6f97e0,#4a7bd1); }
+.tpl-tencent { --tpl-color: #0052d9; --tpl-bg: #e8f0ff; --tpl-accent: linear-gradient(90deg,#4d8bff,#0052d9); }
+.tpl-moonshot { --tpl-color: #0f172a; --tpl-bg: #e9edf5; --tpl-accent: linear-gradient(90deg,#475569,#0f172a); }
+.tpl-zhipu { --tpl-color: #1677ff; --tpl-bg: #e8f2ff; --tpl-accent: linear-gradient(90deg,#5aa0ff,#1677ff); }
+.tpl-minimax { --tpl-color: #7c3aed; --tpl-bg: #f1ebfe; --tpl-accent: linear-gradient(90deg,#a481fb,#7c3aed); }
+.tpl-qianfan { --tpl-color: #2932e1; --tpl-bg: #eaebfd; --tpl-accent: linear-gradient(90deg,#6a71ee,#2932e1); }
+.tpl-huaweicloud { --tpl-color: #c7000b; --tpl-bg: #fdecec; --tpl-accent: linear-gradient(90deg,#e6564f,#c7000b); }
+.tpl-xiaomi { --tpl-color: #f06400; --tpl-bg: #fff0e4; --tpl-accent: linear-gradient(90deg,#ff9a4d,#f06400); }
 .tpl-ollama { --tpl-color: #2f9e77; --tpl-bg: #e6f6ef; --tpl-accent: linear-gradient(90deg,#4bc196,#2f9e77); }
 .tpl-gateway { --tpl-color: #6c5ce7; --tpl-bg: #efebfc; --tpl-accent: var(--gradient-primary); }
 .tpl-openai-compatible { --tpl-color: #8a8296; --tpl-bg: #f1f0f6; --tpl-accent: linear-gradient(90deg,#a8a1ba,#8a8296); }

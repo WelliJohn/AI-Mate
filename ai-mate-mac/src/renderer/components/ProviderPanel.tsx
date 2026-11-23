@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Bot, Check, Cloud, Cpu, ExternalLink, KeyRound, LoaderCircle, Network, PlugZap, Plus, RefreshCw, Trash2, X, Zap } from 'lucide-react'
+import { Bot, Brain, Check, Cloud, Cloudy, Cpu, ExternalLink, KeyRound, LoaderCircle, MessageCircle, Minimize2, Moon, Network, PlugZap, Plus, RefreshCw, Sailboat, Smartphone, Trash2, X, Zap } from 'lucide-react'
 import type { ProviderDraft, ProviderHealth, ProviderProfile, ProviderTemplate, ProviderModel, ProviderKind } from '@shared/types'
 import { isKeylessAllowed } from '@shared/provider-types'
 import { Modal } from './ui'
@@ -36,6 +36,13 @@ const KIND_ICON: Record<ProviderKind, typeof Bot> = {
   dashscope: Cloud,
   volcengine: Zap,
   deepseek: Bot,
+  tencent: MessageCircle,
+  moonshot: Moon,
+  zhipu: Brain,
+  minimax: Minimize2,
+  qianfan: Sailboat,
+  huaweicloud: Cloudy,
+  xiaomi: Smartphone,
   ollama: Cpu,
   gateway: Network,
   'openai-compatible': PlugZap,
@@ -231,7 +238,7 @@ export default function ProviderPanel({ notify, onChanged }: Props) {
   return <div className="provider-panel">
     <div className="provider-panel-header">
       <h2>模型服务</h2>
-      <p>配置阿里云百炼、火山方舟、DeepSeek、本地 Ollama 或自托管网关。Key 经系统密钥箱加密保存在本机，无后台也能独立运行。</p>
+      <p>配置阿里云百炼、火山方舟、DeepSeek、腾讯云、Kimi、智谱、MiniMax、百度千帆、华为云、小米、本地 Ollama 或自托管网关。Key 经系统密钥箱加密保存在本机，无后台也能独立运行。</p>
     </div>
 
     <div className="provider-template-grid">

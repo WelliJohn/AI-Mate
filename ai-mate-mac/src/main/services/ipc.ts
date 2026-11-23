@@ -84,7 +84,7 @@ async function copyAttachments(workspace: string, sources: string[]): Promise<At
 /** 无可用模型服务时统一报错，替代旧的登录守卫。 */
 function assertProviderReady(context: IpcContext): void {
   const resolved = context.providers.resolveActiveSettings()
-  if (!resolved) throw new Error('尚未配置模型服务，请先在「设置 → 模型服务」中添加百炼 / 火山 / DeepSeek / Ollama 或网关')
+  if (!resolved) throw new Error('尚未配置模型服务，请先在「设置 → 模型服务」中添加百炼 / 腾讯云 / Kimi / 智谱 / 千帆 / Ollama 或网关')
 }
 
 export function registerCoreIpc(context: IpcContext): void {

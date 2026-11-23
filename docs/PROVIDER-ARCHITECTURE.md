@@ -43,6 +43,13 @@ reasoning 解析）。改造不重写它，只替换「`ProviderSettings` 从哪
 | `dashscope` 百炼 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | 必填 | `qwen-plus` 等 |
 | `volcengine` 火山方舟 | `https://ark.cn-beijing.volces.com/api/v3` | 必填 | 接入点 `ep-xxx` |
 | `deepseek` | `https://api.deepseek.com/v1` | 必填 | `deepseek-chat` / `deepseek-reasoner` |
+| `tencent` 腾讯云（混元 TokenHub） | `https://tokenhub.tencentmaas.com/v1` | 必填 | `hy4` / `hy4-flash` / `hy3` |
+| `moonshot` Kimi（月之暗面） | `https://api.moonshot.cn/v1` | 必填 | `kimi-k3.1-pro` / `kimi-k3` |
+| `zhipu` 智谱 AI（BigModel） | `https://open.bigmodel.cn/api/paas/v4` | 必填 | `glm-5.3` / `glm-4.6` |
+| `minimax` MiniMax | `https://api.minimaxi.com/v1` | 必填 | `MiniMax-M3.1-Flash` / `MiniMax-M3` |
+| `qianfan` 百度智能云（千帆） | `https://qianfan.baidubce.com/v2` | 必填 | `ernie-5.1` / `deepseek-v4.1-flash` |
+| `huaweicloud` 华为云（MaaS） | `https://api.modelarts-maas.com/openai/v1` | 必填 | `openpangu-2.1-pro` / `glm-5.3` |
+| `xiaomi` 小米（MiMo） | `https://api.xiaomimimo.com/v1` | 必填 | `mimo-v2.6-pro` / `mimo-v2.6-flash` |
 | `ollama` | `http://127.0.0.1:11434/v1` | 免 Key | 本地模型名 |
 | `gateway` | 自托管地址，如 `http://127.0.0.1:8080/v1` | 可选 | 网关声明的别名 |
 | `openai-compatible` | 任意 OpenAI 兼容端点 | 可选 | 自定义 |

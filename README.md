@@ -54,7 +54,7 @@
 
 | 🔒 **隐私优先** | 🧩 **模型自由** | 🖥️ **双平台原生** | ⚡ **自动更新** |
 |:---:|:---:|:---:|:---:|
-| Key 经系统密钥箱加密<br>数据全程不出本机 | 百炼 / 火山 / DeepSeek<br>Ollama / 任意兼容端点 | macOS + Windows<br>同一套源码同源构建 | 内置应用内更新<br>一键下载重启安装 |
+| Key 经系统密钥箱加密<br>数据全程不出本机 | 10 家云端厂商 / Ollama<br>任意 OpenAI 兼容端点 | macOS + Windows<br>同一套源码同源构建 | 内置应用内更新<br>一键下载重启安装 |
 
 </div>
 
@@ -63,8 +63,9 @@
 ## 🧩 能力总览
 
 ### 🤖 多模型自由接入，一套界面统一管理
-内置 **阿里云百炼、火山方舟（豆包）、DeepSeek、本地 Ollama、自托管网关、自定义 OpenAI 兼容端点**
-六套模板，支持多 Provider、多模型并存。一键连通性测试、自动拉取模型清单、健康探测，
+内置 **阿里云百炼、火山方舟（豆包）、DeepSeek、腾讯云（混元 TokenHub）、Kimi（月之暗面）、智谱 AI、
+MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本地 Ollama、自托管网关、自定义 OpenAI 兼容端点**
+十三套模板，支持多 Provider、多模型并存。一键连通性测试、自动拉取模型清单、健康探测，
 切换模型即时生效。模型回答走标准 OpenAI 协议，**SSE 流式输出**逐字呈现。
 
 ### 🛠️ 本地 AI Agent 与工具调用
@@ -172,6 +173,13 @@
    | 阿里云百炼 | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-plus` |
    | 火山方舟 | `https://ark.cn-beijing.volces.com/api/v3` | 接入点 `ep-xxxx` |
    | DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
+   | 腾讯云（混元 TokenHub） | `https://tokenhub.tencentmaas.com/v1` | `hy4` |
+   | Kimi（月之暗面） | `https://api.moonshot.cn/v1` | `kimi-k3.1-pro` |
+   | 智谱 AI（GLM） | `https://open.bigmodel.cn/api/paas/v4` | `glm-5.3` |
+   | MiniMax | `https://api.minimaxi.com/v1` | `MiniMax-M3.1-Flash` |
+   | 百度智能云（千帆） | `https://qianfan.baidubce.com/v2` | `ernie-5.1` |
+   | 华为云（MaaS） | `https://api.modelarts-maas.com/openai/v1` | `openpangu-2.1-pro` |
+   | 小米（MiMo） | `https://api.xiaomimimo.com/v1` | `mimo-v2.6-pro` |
    | 本地 Ollama | `http://127.0.0.1:11434/v1` | `qwen2.5:7b-instruct`（免 Key） |
 
 3. 填入 API Key 与模型名，点击「测试连接」通过后保存，即可开始对话与 Agent 任务。

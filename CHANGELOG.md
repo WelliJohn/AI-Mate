@@ -3,6 +3,23 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.1.0] — 2026
+
+### 新增（Added）
+
+- **七家主流模型提供商直连模板**：macOS 与 Windows 客户端（同一套 `ai-mate-mac` 源码）统一新增
+  腾讯云（混元 TokenHub）、Kimi（月之暗面）、智谱 AI（BigModel / GLM）、MiniMax、百度智能云（千帆）、
+  华为云（MaaS 盘古）、小米 MiMo 七套预置 Provider 模板；Base URL、鉴权方式与默认模型名均按各厂商
+  官方 OpenAI 兼容文档逐条核对（2026-11）。用户只需选择模板、粘贴自己的 API Key 即可开始对话，
+  无需手工填写服务地址；连通性测试、模型清单拉取、健康探测与多模型切换对新厂商同样生效。
+- 模板预置模型跟随各平台当前在售版本：腾讯云 `hy4` / `hy4-flash` / `hy3`，Kimi `kimi-k3.1-pro` /
+  `kimi-k3`，智谱 `glm-5.3` / `glm-5.2` / `glm-4.6`，MiniMax `MiniMax-M3.1-Flash` / `MiniMax-M3`，
+  千帆 `ernie-5.1` / `ernie-5.5-flash-preview` / `deepseek-v4.1-flash`，华为云 `openpangu-2.1-pro` 等，
+  小米 `mimo-v2.6-pro` / `mimo-v2.6-flash`。
+- Provider 模板卡的图标、语义配色与设置页 / 侧栏 / 首启引导文案同步补齐；新增
+  `tests/provider-templates.test.ts`，覆盖「每个 kind 有且只有一个模板、云端强制 https 与 API Key、
+  官方地址与默认模型名断言、模板内模型 id 不重复」。
+
 ## [1.0.2] — 2026
 
 1.0.1 的发布工程修复版本，不改变应用功能。
