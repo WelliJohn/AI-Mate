@@ -1,6 +1,6 @@
 {
   "name": "ai-mate",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Local-first AI workbench for macOS and Windows with direct-to-provider and self-hosted gateway modes",
   "main": "out/main/index.js",
   "author": {
@@ -170,7 +170,12 @@
       "window": {
         "width": 540,
         "height": 380
-      }
+      },
+      "contents": [
+        { "x": 140, "y": 200 },
+        { "x": 400, "y": 200, "type": "link", "path": "/Applications" },
+        { "x": 270, "y": 310, "type": "file", "path": "resources/macos-gatekeeper-fix.command", "name": "打不开？双击我（Gatekeeper 解封）.command" }
+      ]
     },
     "win": {
       "icon": "resources/icon.ico",

@@ -93,9 +93,10 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 ---
 
-## 📣 最近更新（v1.1.1）
+## 📣 最近更新（v1.1.2）
 
-- 🛠️ 修复应用内自动更新清单的多架构覆盖问题，Apple Silicon / Intel 与 Windows x64 / ARM 现在都能正确收到更新
+- 🛠️ 修复 macOS 提示「已损坏，无法打开」：DMG 内置一键 Gatekeeper 解封工具，双击即可修复
+- 🔧 应用内自动更新清单双架构修复（1.1.1），Apple Silicon / Intel 与 Windows x64 / ARM 均能正确收到更新
 - 🆕 **7 家直连厂商模板**：腾讯云（混元 TokenHub）、Kimi、智谱 GLM、MiniMax、百度千帆、华为云盘古、小米 MiMo —— 粘贴 Key 即用，地址与模型名按官方文档逐条核对
 - 📦 完整记录见 [CHANGELOG.md](./CHANGELOG.md)
 
@@ -189,22 +190,31 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 📦 下载安装
 
-**👉 [点此下载最新版 v1.1.1](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
+**👉 [点此下载最新版 v1.1.2](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
 双击即用，无需注册、无需配置服务器。也可持续从 [全部 Release](https://github.com/WelliJohn/AI-Mate/releases) 获取历史版本。
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
-| `AI-Mate-1.1.1-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
-| `AI-Mate-1.1.1-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-Setup-1.1.1-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
-| `AI-Mate-Setup-1.1.1-arm64.exe` | Windows on ARM | ARM64 安装包 |
-| `AI-Mate-Portable-1.1.1-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-1.1.1-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `AI-Mate-1.1.2-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-1.1.2-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-Setup-1.1.2-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
+| `AI-Mate-Setup-1.1.2-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-1.1.2-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `AI-Mate-1.1.2-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
 | `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
-> macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如被 Gatekeeper 拦截，
-> 请在「系统设置 → 隐私与安全性」中点击「仍要打开」，或对 App 执行：
-> `xattr -dr com.apple.quarantine "/Applications/AI Mate.app"`。
+> macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如提示
+> **「AI Mate」已损坏，无法打开。你应该将它移到废纸篓。** 或「无法验证开发者」，
+> 这是 Gatekeeper 对未公证 App 的隔离提示，**不是真损坏**，任选一种方式解除：
+>
+> - **方式一（推荐，图形界面）**：系统设置 → 隐私与安全性 → 滚到底部找到被拦截的提示 → 点击「仍要打开」，输入密码确认。
+> - **方式二（一行命令，通用）**：打开「终端」粘贴执行（含浏览器重复下载产生的「AI Mate 2」等副本）：
+>   ```bash
+>   xattr -dr com.apple.quarantine /Applications/AI\ Mate*.app
+>   ```
+> - **方式三（DMG 内置工具）**：挂载 dmg 后双击里面的「打不开？双击我（Gatekeeper 解封）.command」，
+>   自动扫描并解封所有已安装副本。
+>
 > Windows 如出现 SmartScreen 提示，选择「更多信息 → 仍要运行」（未购买代码签名证书前的预期行为）。
 
 ### 应用内自动更新
@@ -337,6 +347,11 @@ CI 中的 License Check 工作流会自动拦截强 Copyleft 依赖，守护合�
 
 **Q：macOS 和 Windows 功能一致吗？**
 同一套 TypeScript 源码同源构建，仅在命令沙箱、OCR、图像转码等系统能力上走平台适配层，功能清单一致。
+
+**Q：macOS 提示「AI Mate 已损坏，无法打开，应该移到废纸篓」？**
+不是真损坏，是 Gatekeeper 拦截未公证 App。任选一种：① 系统设置 → 隐私与安全性 → 底部「仍要打开」；
+② 终端执行 `xattr -dr com.apple.quarantine /Applications/AI\ Mate*.app`；
+③ 挂载 dmg 后双击内置的「打不开？双击我（Gatekeeper 解封）.command」。
 
 **Q：支持 Linux 吗？**
 暂无官方安装包；平台抽象层已预留，欢迎 PR（见 [CONTRIBUTING.md](./CONTRIBUTING.md)）。

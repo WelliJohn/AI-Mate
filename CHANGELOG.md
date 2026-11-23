@@ -3,6 +3,20 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.1.2] — 2026
+
+面向 macOS 用户的安装体验修复版本，应用功能与 1.1.1 一致。
+
+### 修复（Fixed）
+
+- 修复 macOS 浏览器下载后打开提示「AI Mate 已损坏，无法打开，应该移到废纸篓」的问题：
+  根因是 ad-hoc 签名应用携带下载隔离标记（`com.apple.quarantine`）时被 Gatekeeper 拦截，
+  并非安装包真的损坏。
+- DMG 内置「打不开？双击我（Gatekeeper 解封）.command」：双击即可自动扫描并解封所有
+  已安装副本（含浏览器重复下载产生的「AI Mate 2.app」），同时重做本地签名并校验。
+- README 下载章节与 FAQ 补充三种解封方式（系统设置「仍要打开」、终端 `xattr -dr` 命令、
+  DMG 内置工具），明确该提示是未公证应用的预期行为。
+
 ## [1.1.1] — 2026
 
 纯发布工程修复版本，应用功能与 1.1.0 完全一致。
