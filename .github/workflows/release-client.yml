@@ -130,5 +130,4 @@ jobs:
         shell: bash
         env:
           GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
-          FAILED_STEP: ${{ steps.*.outcome }}
         run: bash scripts/publish-status.sh failed
