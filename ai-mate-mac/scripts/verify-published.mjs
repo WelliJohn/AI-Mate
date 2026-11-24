@@ -52,8 +52,14 @@ const manifestName = platform === 'mac' ? 'latest-mac.yml' : 'latest.yml'
 const manifestAsset = assets.find((asset) => asset.name === manifestName)
 let manifestProblems = []
 if (manifestAsset) {
-  const manifestResponse = await fetch(manifestAsset.browser_download_url, {
-    headers: { Authorization: `Bearer ${process.env.GH_TOKEN}`, 'User-Agent': 'ai-mate-release-bot' },
+  // 私有仓库的资产不能用 browser_download_url 直接下载（即使带 token 也会 404/重定向失败），
+  // 必须走 assets API 并显式声明 Accept: application/octet-stream 才能拿到二进制内容。
+  const manifestResponse = await fetch(manifestAsset.url, {
+    headers: {
+      Authorization: `Bearer ${process.env.GH_TOKEN}`,
+      Accept: 'application/octet-stream',
+      'User-Agent': 'ai-mate-release-bot',
+    },
   })
   if (!manifestResponse.ok) {
     manifestProblems.push(`${manifestName} 下载失败 HTTP ${manifestResponse.status}`)
