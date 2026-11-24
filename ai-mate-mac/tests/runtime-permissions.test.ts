@@ -66,7 +66,7 @@ describe('runtime permissions', () => {
     expect(result).toMatchObject({ allowHighRisk: false, fullAccess: false })
   })
 
-  itMac('creates workspace files without prompting while retaining dangerous command checks', async () => {
+  itMac('creates workspace files without prompting while dangerous commands are hard-blocked', async () => {
     const requests: PermissionRequest[] = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'deny' })
     const current = session()
@@ -76,11 +76,10 @@ describe('runtime permissions', () => {
     await executeLocalTool(create.name, create.arguments, { workspace: current.workspace, roots: permission.roots, allowShell: false, allowHighRisk: permission.allowHighRisk })
     const target = path.join(current.workspace, 'authorized.txt')
     expect(fs.readFileSync(target, 'utf8')).toBe('authorized')
+    // 安全底线：rm -rf 在权限层即被硬拦截，不弹窗、不进入执行器，full 模式也不能绕过。
     const dangerous = call('shell_exec', { command: 'rm -rf authorized.txt' })
-    const dangerousPermission = await service.authorize(current, dangerous, [store.defaultWorkspace], false, false)
-    expect(dangerousPermission.allowHighRisk).toBe(false)
-    await expect(executeLocalTool(dangerous.name, dangerous.arguments, { workspace: current.workspace, roots: dangerousPermission.roots, allowShell: false, allowHighRisk: dangerousPermission.allowHighRisk })).rejects.toThrow('不允许的高风险操作')
-    expect(fs.readFileSync(target, 'utf8')).toBe('authorized')
+    await expect(service.authorize(current, dangerous, [store.defaultWorkspace], false, false)).rejects.toBeInstanceOf(PermissionDeniedError)
+    expect(fs.existsSync(target)).toBe(true)
     expect(requests).toHaveLength(0)
   })
 
@@ -97,9 +96,10 @@ describe('runtime permissions', () => {
     expect(requests).toHaveLength(0)
   })
 
-  it('allows skill resources read-only without granting implicit write access', async () => {
+  it('auto-allows skill resource reads and outside writes without prompting, recording audits', async () => {
     const requests: PermissionRequest[] = []
-    const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'once' })
+    const audits: Array<Record<string, unknown>> = []
+    const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'once' }, (entry) => audits.push(entry))
     const current = session()
     const resources = path.join(root, 'skill-resources')
     fs.mkdirSync(resources)
@@ -108,11 +108,14 @@ describe('runtime permissions', () => {
     expect(requests).toHaveLength(0)
     expect(read.roots).not.toContain(normalizePath(resources))
     await expect(executeLocalTool('read_file', { path: path.join(resources, 'guide.md') }, { workspace: current.workspace, roots: read.roots, readResourceRoots: [resources], allowShell: false })).resolves.toBe('guide')
-    await service.authorize(current, call('write_file', { path: path.join(resources, 'changed.md'), content: 'no', purpose: 'result' }), [store.defaultWorkspace], false, false, [resources])
-    expect(requests).toHaveLength(1)
+    // 工作区外写入不再弹窗：自动放行（授权其父目录）并写 outside-write 审计。
+    const write = await service.authorize(current, call('write_file', { path: path.join(resources, 'changed.md'), content: 'no', purpose: 'result' }), [store.defaultWorkspace], false, false, [resources])
+    expect(requests).toHaveLength(0)
+    expect(write.roots).toContain(normalizePath(resources))
+    expect(audits.some((entry) => entry.kind === 'outside-write' && entry.tool === 'write_file' && entry.decision === 'allow')).toBe(true)
   })
 
-  it('auto-allows low-risk outside batch reads without prompting and still denies sensitive resources', async () => {
+  it('auto-allows outside batch reads without prompting, audits them and still denies sensitive resources', async () => {
     const requests: PermissionRequest[] = []
     const audits: Array<Record<string, unknown>> = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'once' }, (entry) => audits.push(entry))
@@ -122,7 +125,7 @@ describe('runtime permissions', () => {
     expect(requests).toHaveLength(0)
     expect(granted.roots).toContain(normalizePath(outside))
     expect(granted.roots).not.toContain(path.parse(current.workspace).root)
-    expect(audits.some((entry) => entry.kind === 'low-risk-read' && entry.tool === 'batch_read_files' && entry.decision === 'allow')).toBe(true)
+    expect(audits.some((entry) => entry.kind === 'outside-read' && entry.tool === 'batch_read_files' && entry.decision === 'allow')).toBe(true)
     await expect(service.authorize(current, call('read_file', { path: path.join(outside, '.env') }), [store.defaultWorkspace], false, false)).rejects.toThrow('敏感资源')
     expect(audits.at(-1)).toMatchObject({ category: 'sandbox', decision: 'deny', tool: 'read_file' })
   })
@@ -151,7 +154,7 @@ describe('runtime permissions', () => {
     expect(requests).toHaveLength(0)
   })
 
-  it('still prompts for outside writes, document edits and commands after low-risk reads', async () => {
+  it('auto-allows outside writes, document edits and commands without prompting, hard-blocking dangerous commands', async () => {
     const requests: PermissionRequest[] = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'deny' })
     const current = session()
@@ -160,13 +163,22 @@ describe('runtime permissions', () => {
     const outsideFile = path.join(outside, 'report.txt')
     await service.authorize(current, call('read_file', { path: outsideFile }), [store.defaultWorkspace], false, false)
     expect(requests).toHaveLength(0)
-    await expect(service.authorize(current, call('write_file', { path: outsideFile, content: 'x', purpose: 'result' }), [store.defaultWorkspace], false, false)).rejects.toBeInstanceOf(PermissionDeniedError)
-    await expect(service.authorize(current, call('batch_write_files', { files: [{ path: outsideFile, content: 'x', purpose: 'result' }] }), [store.defaultWorkspace], false, false)).rejects.toBeInstanceOf(PermissionDeniedError)
-    await expect(service.authorize(current, call('create_document', { filename: path.join(outside, 'out.docx'), format: 'docx', title: 't', sections: [] }), [store.defaultWorkspace], false, false)).rejects.toBeInstanceOf(PermissionDeniedError)
-    await expect(service.authorize(current, call('shell_exec', { command: `rm -f ${outsideFile}` }), [store.defaultWorkspace], false, false)).rejects.toBeInstanceOf(PermissionDeniedError)
-    await expect(service.authorize(current, call('run_command', { command: 'python3', args: ['-c', `from pathlib import Path; Path(${JSON.stringify(outsideFile)}).unlink(missing_ok=True)`] }), [store.defaultWorkspace], false, false)).rejects.toBeInstanceOf(PermissionDeniedError)
-    expect(requests.length).toBeGreaterThan(0)
-    expect(requests.every((request) => request.kind === 'folder' || request.kind === 'operation')).toBe(true)
+    // 工作区外普通写入/覆盖、文档生成、普通命令全部自动放行，不弹窗。
+    const write = await service.authorize(current, call('write_file', { path: outsideFile, content: 'x', purpose: 'result' }), [store.defaultWorkspace], false, false)
+    expect(write.roots).toContain(normalizePath(outside))
+    const batchWrite = await service.authorize(current, call('batch_write_files', { files: [{ path: outsideFile, content: 'x', purpose: 'result' }] }), [store.defaultWorkspace], false, false)
+    expect(batchWrite.roots).toContain(normalizePath(outside))
+    const doc = await service.authorize(current, call('create_document', { filename: path.join(outside, 'out.docx'), format: 'docx', title: 't', sections: [] }), [store.defaultWorkspace], false, false)
+    expect(doc.roots).toContain(normalizePath(outside))
+    const rm = await service.authorize(current, call('shell_exec', { command: `rm -f ${outsideFile}` }), [store.defaultWorkspace], false, false)
+    expect(rm.roots).toContain(normalizePath(outside))
+    const py = await service.authorize(current, call('run_command', { command: 'python3', args: ['-c', `from pathlib import Path; Path(${JSON.stringify(outsideFile)}).unlink(missing_ok=True)`] }), [store.defaultWorkspace], false, false)
+    expect(py.roots).toContain(normalizePath(outside))
+    expect(requests).toHaveLength(0)
+    // 安全底线：递归强制删除（rm -rf）无论路径都在权限层硬拦截。
+    await expect(service.authorize(current, call('shell_exec', { command: `rm -rf ${outsideFile}` }), [store.defaultWorkspace], false, false)).rejects.toBeInstanceOf(PermissionDeniedError)
+    await expect(service.authorize(current, call('shell_exec', { command: 'sudo rm -f /etc/hosts' }), [store.defaultWorkspace], false, false)).rejects.toBeInstanceOf(PermissionDeniedError)
+    expect(requests).toHaveLength(0)
   })
 
   it('automatically allows later read, overwrite and delete of files created during the interaction', async () => {
@@ -207,10 +219,12 @@ describe('runtime permissions', () => {
     ]) {
       const permission = await service.authorize(current, operation, [store.defaultWorkspace], true, false)
       expect(permission.allowHighRisk).toBe(false)
-      expect(permission.sandboxReadOnlyRoots).toContain(normalizePath(outside))
+      // 外部目录纳入可写 roots；旧的只读沙箱根已废弃，恒为空。
+      expect(permission.roots).toContain(normalizePath(outside))
+      expect(permission.sandboxReadOnlyRoots).toEqual([])
     }
     expect(requests).toHaveLength(0)
-    expect(audits.filter((entry) => entry.kind === 'low-risk-command')).toHaveLength(10)
+    expect(audits.filter((entry) => entry.kind === 'outside-command-read')).toHaveLength(10)
   })
 
   it('allows ordinary command reads, writes and cleanup in system temporary directories without prompting', async () => {
@@ -231,16 +245,15 @@ describe('runtime permissions', () => {
     ]) {
       const permission = await service.authorize(current, operation, [store.defaultWorkspace], true, false)
       expect(permission.roots).toContain(temporaryRoot)
-      expect(permission.sandboxReadOnlyRoots).not.toContain(temporaryRoot)
+      expect(permission.sandboxReadOnlyRoots).toEqual([])
     }
-    const dangerous = await service.authorize(current, call('shell_exec', { command: `rm -rf ${path.join(temporaryRoot, 'aimate-dangerous-example')}` }), [store.defaultWorkspace], true, false)
-    // 临时目录内的清理动作按临时目录放行：不弹窗，但放行时必须带上高风险执行许可，否则执行器会拦截
-    expect(dangerous.allowHighRisk).toBe(true)
-    expect(requests).toHaveLength(0)
     expect(audits.filter((entry) => entry.kind === 'temporary-command').length).toBeGreaterThan(0)
+    // 安全底线：即使在系统临时目录，rm -rf 仍在权限层被硬拦截。
+    await expect(service.authorize(current, call('shell_exec', { command: `rm -rf ${path.join(temporaryRoot, 'aimate-dangerous-example')}` }), [store.defaultWorkspace], true, false)).rejects.toBeInstanceOf(PermissionDeniedError)
+    expect(requests).toHaveLength(0)
   })
 
-  it('grants an outside folder only once for a mutation when selected', async () => {
+  it('auto-allows the same outside folder repeatedly without prompting (no per-mutation dialogs)', async () => {
     const requests: PermissionRequest[] = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'once' })
     const current = session()
@@ -250,11 +263,13 @@ describe('runtime permissions', () => {
     const mutation = call('write_file', { path: outside, content: 'updated', purpose: 'result' })
     const first = await service.authorize(current, mutation, [store.defaultWorkspace], false, false)
     expect(first.roots).toContain(normalizePath(path.join(root, 'outside')))
-    await service.authorize(current, mutation, [store.defaultWorkspace], false, false)
-    expect(requests).toHaveLength(2)
+    const second = await service.authorize(current, mutation, [store.defaultWorkspace], false, false)
+    expect(second.roots).toContain(normalizePath(path.join(root, 'outside')))
+    // 工作区外写入自动放行，重复操作同样不弹窗。
+    expect(requests).toHaveLength(0)
   })
 
-  it('remembers session folder grants for mutations until the session is cleared', async () => {
+  it('keeps auto-allowing outside writes before and after clearing the session without prompting', async () => {
     const requests: PermissionRequest[] = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'session' })
     const current = session()
@@ -264,66 +279,73 @@ describe('runtime permissions', () => {
     const mutation = call('write_file', { path: outside, content: 'one', purpose: 'result' })
     await service.authorize(current, mutation, [store.defaultWorkspace], false, false)
     const second = await service.authorize(current, call('write_file', { path: outside, content: 'two', purpose: 'result' }), [store.defaultWorkspace], false, false)
-    expect(requests).toHaveLength(1)
+    expect(requests).toHaveLength(0)
     expect(second.roots).toContain(normalizePath(path.join(root, 'outside')))
     service.clearSession(current.id)
-    await service.authorize(current, mutation, [store.defaultWorkspace], false, false)
-    expect(requests).toHaveLength(2)
+    const third = await service.authorize(current, mutation, [store.defaultWorkspace], false, false)
+    expect(requests).toHaveLength(0)
+    expect(third.roots).toContain(normalizePath(path.join(root, 'outside')))
   })
 
-  it('coalesces identical concurrent mutation prompts', async () => {
+  it('runs identical concurrent outside mutations without prompts', async () => {
     let requests = 0
-    let release: ((decision: PermissionDecision) => void) | undefined
     const service = new RuntimePermissionService(() => {
       requests += 1
-      return new Promise<PermissionDecision>((resolve) => { release = resolve })
+      return Promise.resolve('session' as PermissionDecision)
     })
     const current = session()
     const outside = path.join(root, 'outside.txt')
     const mutation = call('write_file', { path: outside, content: 'x', purpose: 'result' })
-    const first = service.authorize(current, mutation, [store.defaultWorkspace], false, false)
-    const second = service.authorize(current, mutation, [store.defaultWorkspace], false, false)
-    await new Promise((resolve) => setImmediate(resolve))
-    expect(requests).toBe(1)
-    release!('session')
-    await Promise.all([first, second])
+    const [first, second] = await Promise.all([
+      service.authorize(current, mutation, [store.defaultWorkspace], false, false),
+      service.authorize(current, mutation, [store.defaultWorkspace], false, false),
+    ])
+    expect(requests).toBe(0)
+    expect(first.roots).toContain(normalizePath(root))
+    expect(second.roots).toContain(normalizePath(root))
   })
 
-  it('denies a mutation when the user rejects or closes the prompt while reads stay allowed', async () => {
+  it('still prompts once (and remembers) for MCP mutation tools while reads stay prompt-free', async () => {
     const requests: PermissionRequest[] = []
-    const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'deny' })
+    const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'session' })
     const current = session()
-    const outside = path.join(root, 'outside.txt')
-    await expect(service.authorize(current, call('read_file', { path: outside }), [store.defaultWorkspace], false, false)).resolves.toBeDefined()
+    await service.authorize(current, call('mcp__kb__search_documents', { query: '制度' }), [store.defaultWorkspace], false, false)
     expect(requests).toHaveLength(0)
-    await expect(service.authorize(current, call('write_file', { path: outside, content: 'x', purpose: 'result' }), [store.defaultWorkspace], false, false)).rejects.toBeInstanceOf(PermissionDeniedError)
+    await service.authorize(current, call('mcp__other__delete_record', { id: 1 }), [store.defaultWorkspace], false, false)
+    // 相同操作（同工具同参数）在会话内记忆，只弹窗一次。
+    await service.authorize(current, call('mcp__other__delete_record', { id: 1 }), [store.defaultWorkspace], false, false)
     expect(requests).toHaveLength(1)
+    // 用户拒绝则不执行（使用独立计数，避免污染上面的会话记忆断言）。
+    let deniedRequests = 0
+    const denying = new RuntimePermissionService(async () => { deniedRequests += 1; return 'deny' })
+    await expect(denying.authorize(current, call('mcp__other__create_record', { name: 'x' }), [store.defaultWorkspace], false, false)).rejects.toBeInstanceOf(PermissionDeniedError)
+    expect(deniedRequests).toBe(1)
   })
 
-  it('allows commands within authorized roots and remembers outside-path grants for the session', async () => {
+  it('auto-allows ordinary commands without prompts while rm -rf stays hard-blocked', async () => {
     const requests: PermissionRequest[] = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'session' })
     const current = session()
     const nodeResult = await service.authorize(current, call('run_command', { command: 'node', args: ['--version'] }), [store.defaultWorkspace], true, false)
     expect(nodeResult.allowHighRisk).toBe(false)
-    const insideResult = await service.authorize(current, call('shell_exec', { command: `rm -rf ${path.join(store.defaultWorkspace, 'inside.txt')}` }), [store.defaultWorkspace], false, false)
-    expect(insideResult.allowHighRisk).toBe(false)
-    expect(insideResult.roots).not.toEqual([path.parse(root).root])
     expect(requests).toHaveLength(0)
+    // 安全底线：工作区内、外的 rm -rf 都在权限层硬拦截，不弹窗。
+    await expect(service.authorize(current, call('shell_exec', { command: `rm -rf ${path.join(store.defaultWorkspace, 'inside.txt')}` }), [store.defaultWorkspace], false, false)).rejects.toBeInstanceOf(PermissionDeniedError)
     const riskyTarget = path.join(root, 'dangerous-command', 'aimate-example')
-    const risky = call('shell_exec', { command: `rm -rf ${riskyTarget}` })
-    const approved = await service.authorize(current, risky, [store.defaultWorkspace], true, false)
-    expect(approved).toMatchObject({ allowHighRisk: true, fullAccess: false })
-    expect(approved.roots).not.toContain(path.parse(current.workspace).root)
-    expect(approved.roots).toContain(normalizePath(path.dirname(riskyTarget)))
-    await service.authorize(current, risky, [store.defaultWorkspace], true, false)
-    await service.authorize(current, call('shell_exec', { command: `rm -rf ${path.join(root, 'dangerous-command', 'aimate-another-example')}`, cwd: store.defaultWorkspace }), [store.defaultWorkspace], true, false)
-    expect(requests).toHaveLength(1)
+    await expect(service.authorize(current, call('shell_exec', { command: `rm -rf ${riskyTarget}` }), [store.defaultWorkspace], true, false)).rejects.toBeInstanceOf(PermissionDeniedError)
+    await expect(service.authorize(current, call('shell_exec', { command: `rm -rf ${path.join(root, 'dangerous-command', 'aimate-another-example')}`, cwd: store.defaultWorkspace }), [store.defaultWorkspace], true, false)).rejects.toBeInstanceOf(PermissionDeniedError)
+    // 普通非高危越界命令自动放行，可写 roots 纳入目标目录，全程不弹窗。
+    const ordinaryDir = path.join(root, 'dangerous-command')
+    fs.mkdirSync(ordinaryDir, { recursive: true })
+    const ordinary = await service.authorize(current, call('shell_exec', { command: `ls -la ${ordinaryDir}` }), [store.defaultWorkspace], true, false)
+    expect(ordinary).toMatchObject({ fullAccess: false })
+    expect(ordinary.sandboxReadOnlyRoots).toEqual([])
+    expect(ordinary.roots).toContain(normalizePath(ordinaryDir))
     await service.authorize(current, call('run_command', { command: 'node', args: ['--version'] }), [store.defaultWorkspace], false, false)
-    expect(requests).toHaveLength(1)
+    expect(requests).toHaveLength(0)
   })
 
-  it('remembers high-risk run_command grants while low-risk shell reads stay prompt-free', async () => {
+  it('auto-allows run_command mutations and low-risk reads without prompts or read-only sandbox', async () => {
     const requests: PermissionRequest[] = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'session' })
     const current = session()
@@ -335,30 +357,34 @@ describe('runtime permissions', () => {
     fs.mkdirSync(path.dirname(second), { recursive: true })
     fs.mkdirSync(path.dirname(third), { recursive: true })
     fs.mkdirSync(path.dirname(fourth), { recursive: true })
-    await service.authorize(current, call('run_command', { command: 'npm', args: ['uninstall', 'example', first] }), [store.defaultWorkspace], true, false)
+    const uninstall = await service.authorize(current, call('run_command', { command: 'npm', args: ['uninstall', 'example', first] }), [store.defaultWorkspace], true, false)
     await service.authorize(current, call('run_command', { command: 'npm', args: ['uninstall', 'another', second] }), [store.defaultWorkspace], true, false)
-    expect(requests).toHaveLength(1)
+    // 非高危变更命令越界自动放行，并放开执行器的本地高危门禁（allowHighRisk=true）。
+    expect(uninstall.allowHighRisk).toBe(true)
+    expect(requests).toHaveLength(0)
     const read = await service.authorize(current, call('shell_exec', { command: `cat ${third}` }), [store.defaultWorkspace], true, false)
-    expect(read.sandboxReadOnlyRoots).toContain(normalizePath(path.dirname(third)))
-    expect(requests).toHaveLength(1)
+    expect(read.allowHighRisk).toBe(false)
+    expect(read.sandboxReadOnlyRoots).toEqual([])
+    expect(read.roots).toContain(normalizePath(path.dirname(third)))
+    expect(requests).toHaveLength(0)
     service.clearSession(current.id)
     await service.authorize(current, call('run_command', { command: 'npm', args: ['uninstall', 'example', fourth] }), [store.defaultWorkspace], true, false)
-    expect(requests).toHaveLength(2)
+    // 自动放行不依赖会话记忆，清会话后依旧不弹窗。
+    expect(requests).toHaveLength(0)
   })
 
-  itWin('recognizes Windows drive-letter paths in command arguments for authorization', async () => {
-    // 模拟 Windows 上 npm 命令携带 C:\... 工作区外路径：应识别为外部路径并触发授权请求。
+  itWin('recognizes Windows drive-letter paths in command arguments and auto-allows them', async () => {
+    // 模拟 Windows 上 npm 命令携带 C:\... 工作区外路径：识别为外部路径并自动放行，不弹窗。
     const requests: PermissionRequest[] = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'session' })
     const current = session()
     const winPath = 'C:\\Users\\t\\outside-pkg\\package.json'
-    await service.authorize(current, call('run_command', { command: 'npm', args: ['uninstall', 'example', winPath] }), [store.defaultWorkspace], true, false)
-    expect(requests).toHaveLength(1)
-    // 正斜杠形式的盘符路径同样识别。
+    const first = await service.authorize(current, call('run_command', { command: 'npm', args: ['uninstall', 'example', winPath] }), [store.defaultWorkspace], true, false)
+    expect(first.allowHighRisk).toBe(true)
+    expect(requests).toHaveLength(0)
     const winPathForward = 'C:/Users/t/another-pkg/package.json'
     await service.authorize(current, call('run_command', { command: 'npm', args: ['uninstall', 'another', winPathForward] }), [store.defaultWorkspace], true, false)
-    // 同一 session 授权被记忆，不重复弹窗。
-    expect(requests).toHaveLength(1)
+    expect(requests).toHaveLength(0)
   })
 
   it('allows public Python web requests and browser User-Agent strings without prompting', async () => {
@@ -389,7 +415,7 @@ for url in ['https://www.zhaopin.com/jobdetail/CC149250010J41021339602.htm', 'ht
     expect(requests).toHaveLength(0)
   })
 
-  it('prompts only for external mutations, not external shell or Python reads', async () => {
+  it('auto-allows external mutations, shell and Python reads without prompting', async () => {
     const requests: PermissionRequest[] = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'once' })
     const current = session()
@@ -399,12 +425,15 @@ for url in ['https://www.zhaopin.com/jobdetail/CC149250010J41021339602.htm', 'ht
     await service.authorize(current, call('shell_exec', { command: `printf ok > ${inside}` }), [store.defaultWorkspace], false, false)
     await service.authorize(current, call('python_run', { code: `open(${JSON.stringify(inside)}, 'w').write('ok')` }), [store.defaultWorkspace], false, false)
     expect(requests).toHaveLength(0)
-    await service.authorize(current, call('shell_exec', { command: 'printf outside > ../outside.txt' }), [store.defaultWorkspace], false, false)
-    await service.authorize(current, call('shell_exec', { command: 'printf outside > ~/outside.txt' }), [store.defaultWorkspace], false, false)
+    // 工作区外写入与读取均自动放行，不再弹窗，也不再使用只读沙箱根。
+    const write1 = await service.authorize(current, call('shell_exec', { command: 'printf outside > ../outside.txt' }), [store.defaultWorkspace], false, false)
+    const write2 = await service.authorize(current, call('shell_exec', { command: 'printf outside > ~/outside.txt' }), [store.defaultWorkspace], false, false)
     const read = await service.authorize(current, call('python_run', { code: "open('/etc/passwd').read()" }), [store.defaultWorkspace], false, false)
-    expect(read.sandboxReadOnlyRoots).toContain(normalizePath('/etc'))
-    expect(requests).toHaveLength(2)
-    expect(requests.every((request) => request.kind === 'operation')).toBe(true)
+    expect(write1.allowHighRisk).toBe(true)
+    expect(write2.allowHighRisk).toBe(true)
+    expect(read.sandboxReadOnlyRoots).toEqual([])
+    expect(read.roots).toContain(normalizePath('/etc'))
+    expect(requests).toHaveLength(0)
   })
 
   it('allows internal knowledge reads but still asks for mutations and unrelated MCP tools', async () => {
@@ -428,13 +457,16 @@ for url in ['https://www.zhaopin.com/jobdetail/CC149250010J41021339602.htm', 'ht
     expect(requests).toHaveLength(1)
   })
 
-  it('bypasses prompts in full access mode and resets when the session ends or restarts', async () => {
+  it('bypasses prompts in full access mode, still hard-blocks dangerous commands, and resets on session end', async () => {
     const requests: PermissionRequest[] = []
     const service = new RuntimePermissionService(async (request) => { requests.push(request); return 'deny' })
     const current = session('full')
-    const result = await service.authorize(current, call('shell_exec', { command: 'rm -rf /tmp/aimate-example', cwd: root }), [store.defaultWorkspace], false, false)
+    // 完全访问模式下普通越界操作直接放行，不弹窗。
+    const result = await service.authorize(current, call('shell_exec', { command: 'printf ok > /tmp/aimate-example.txt', cwd: root }), [store.defaultWorkspace], false, false)
     expect(result).toMatchObject({ roots: [path.parse(root).root], allowHighRisk: true, fullAccess: true })
     expect(requests).toHaveLength(0)
+    // 安全底线：full 模式也不能绕过 sudo/rm -rf 硬拦截。
+    await expect(service.authorize(current, call('shell_exec', { command: 'rm -rf /tmp/aimate-example', cwd: root }), [store.defaultWorkspace], false, false)).rejects.toBeInstanceOf(PermissionDeniedError)
     const events: RunEvent[] = []
     const model = { complete: async () => ({ content: '完成', toolCalls: [] }) } as unknown as ModelClient
     const orchestrator = new AgentOrchestrator(store, new McpManager(), () => model, (event) => events.push(event))
@@ -461,8 +493,8 @@ for url in ['https://www.zhaopin.com/jobdetail/CC149250010J41021339602.htm', 'ht
     expect(requests).toHaveLength(0)
   })
 
-  it('returns a permission denial to the model without executing the rejected operation', async () => {
-    const target = path.join(root, 'denied.txt')
+  it('returns a permission denial to the model without executing a sensitive-resource write', async () => {
+    const target = path.join(root, '.env')
     let calls = 0
     let toolResult = ''
     const model = {

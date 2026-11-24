@@ -142,13 +142,22 @@ function systemTemporaryRoot(candidate: string): string {
   return systemTemporaryRoots.find((root) => insideRoot(candidate, root)) || candidate
 }
 
-/** 临时目录仅豁免文件操作；提权、磁盘、关机、扫描等系统高危动作仍然禁止。 */
+/**
+ * 安全底线（硬拦截，最高优先级，完全访问模式也不能绕过）：
+ * 提权（sudo/su/doas）、rm -rf 等递归强制删除、磁盘/关机、内网扫描等。
+ * 工作区外自动放行只针对普通读写与非高危命令；命中这里一律拒绝，不弹窗、不放行。
+ */
 function hasAlwaysBlockedHighRiskCommand(call: ModelToolCall): boolean {
   const command = call.name === 'shell_exec'
     ? String(call.arguments.command || '')
-    : call.name === 'run_command' && ['zsh', 'bash'].includes(String(call.arguments.command || ''))
+    : call.name === 'run_command' && ['zsh', 'bash', 'powershell', 'pwsh'].includes(String(call.arguments.command || ''))
       ? normalizeCommandArguments(call.arguments.args).filter(Boolean).at(-1) || ''
-      : ''
+      : call.name === 'run_command'
+        ? `${String(call.arguments.command || '')} ${normalizeCommandArguments(call.arguments.args).join(' ')}`
+        : ''
+  if (!command) return false
+  // 复用 local.ts 中统一维护的高危命令清单（含 sudo、rm -rf、PowerShell 危险动作等）。
+  if (isHighRiskShellCommand(command)) return true
   return /(?:^|[;&|]\s*)(?:sudo|su|doas)\b/i.test(command)
     || /\b(?:dd|mkfs|diskutil|hdiutil|shutdown|reboot|halt|poweroff)\b/i.test(command)
     || /\b(?:nmap|masscan|zmap|arp-scan|nuclei|nikto)\b/i.test(command)
@@ -224,11 +233,17 @@ function isInternalKnowledgeReadOnly(call: ModelToolCall): boolean {
   return internal && readOnly && !mutation
 }
 
-function needsOperationPermission(call: ModelToolCall, outsidePaths: string[], commandNeedsReview = false): boolean {
+/**
+ * 仅以下两类操作仍需弹窗（一次、会话内记忆）：
+ * - web_fetch 显式开启内网/回环地址（allow_local_urls）；
+ * - MCP 变更类工具（内部知识库只读请求自动放行）。
+ * 工作区外的文件读写/覆盖、越界命令一律不再弹窗，改为自动放行并写审计；
+ * 安全底线（敏感资源、sudo/rm -rf 等高危命令）在 authorizeInternal 前置硬拦截。
+ */
+function needsOperationPermission(call: ModelToolCall): boolean {
   if (call.name === 'web_fetch') return call.arguments.allow_local_urls === true
   if (call.name.startsWith('mcp__')) return !isInternalKnowledgeReadOnly(call)
-  if (isCommandTool(call)) return outsidePaths.length > 0 && commandNeedsReview
-  return outsidePaths.length > 0
+  return false
 }
 
 export class RuntimePermissionService {
@@ -291,69 +306,60 @@ export class RuntimePermissionService {
   }
 
   private async authorizeInternal(session: Session, call: ModelToolCall, roots: string[], _allowShell: boolean, _attachmentOnly: boolean, readOnlyRoots: string[]): Promise<PermissionOverrides> {
-    // AI Mate deny rules have the highest priority, including full mode.
+    // 安全底线 1：敏感资源（私钥、.env、云凭证等）最高优先级硬拒绝，完全访问模式也不能绕过。
     const sensitiveTarget = [...pathArguments(call), ...commandPathInputs(call)].find((target) => isSensitivePath(target))
     if (sensitiveTarget || commandText(call).some(containsSensitiveCommandInput)) throw new PermissionDeniedError('密钥、证书和凭证类敏感资源默认禁止访问')
+    // 安全底线 2：sudo/rm -rf/磁盘/关机/内网扫描等高危命令硬拦截，不弹窗、不放行，full 模式同样拦截。
+    if (hasAlwaysBlockedHighRiskCommand(call)) throw new PermissionDeniedError('命令包含不允许的高风险操作（提权、递归强制删除、磁盘格式化、关机或内网扫描等），已被安全策略拦截')
     if (session.permissionMode === 'full') return { roots: [path.parse(session.workspace).root], sandboxReadOnlyRoots: [], allowHighRisk: true, fullAccess: true }
     const rememberedRoots = [...(this.sessionRoots.get(session.id) || [])]
     const authorizedRoots = [...new Set([...roots, ...rememberedRoots].map((root) => normalizePath(root)))]
-    const onceRoots: string[] = []
+    const autoRoots: string[] = []
     const isLowRiskReadOnly = readOnlyFileTools.has(call.name)
     const trustedReadOnlyRoots = isLowRiskReadOnly ? readOnlyRoots.map((root) => normalizePath(root)) : []
+
+    // —— 文件工具：工作区外的普通读写/覆盖/删除一律自动放行（敏感与高危已在上面拦截），仅写审计 ——
     const outsideFileTargets = isCommandTool(call) ? [] : pathArguments(call)
       .map((input) => normalizePath(input, session.workspace))
-      .filter((candidate) => ![...authorizedRoots, ...onceRoots].some((root) => insideRoot(candidate, root))
+      .filter((candidate) => !authorizedRoots.some((root) => insideRoot(candidate, root))
         && !trustedReadOnlyRoots.some((root) => insideRoot(candidate, root))
         && !this.isManagedFile(session.id, candidate))
     const temporaryFileTargets = outsideFileTargets.filter(isSystemTemporaryPath)
-    const outsideTargets = outsideFileTargets.filter((candidate) => !isSystemTemporaryPath(candidate))
-    const requestedRoots = [...new Set(outsideTargets.map(grantRoot))]
-    if (requestedRoots.length) {
-      if (isLowRiskReadOnly) {
-        onceRoots.push(...requestedRoots)
-        this.audit({ category: 'sandbox', sessionId: session.id, tool: call.name, decision: 'allow', kind: 'low-risk-read', targets: outsideTargets })
-      } else {
-        const target = requestedRoots.join('、')
-        const decision = await this.request({
-          kind: 'folder',
-          target,
-          operation: call.name,
-          detail: `Agent 请求在当前工作区之外执行变更或命令操作，涉及 ${outsideTargets.length} 个路径：${outsideTargets.slice(0, 5).join('、')}。本次仅弹窗一次；允许后仅授权所列目录，拒绝或关闭弹窗不会执行此操作。`,
-        })
-        this.audit({ category: 'sandbox', sessionId: session.id, tool: call.name, decision: 'authorization', grant: decision, kind: 'folder', targets: outsideTargets })
-        if (decision === 'deny') throw new PermissionDeniedError(`用户未授权访问目录 ${target}`)
-        if (decision === 'session') {
-          const grants = this.sessionRoots.get(session.id) || new Set<string>()
-          for (const root of requestedRoots) grants.add(root)
-          this.sessionRoots.set(session.id, grants)
-          authorizedRoots.push(...requestedRoots)
-        } else onceRoots.push(...requestedRoots)
-      }
+    const outsideFileRoots = outsideFileTargets.filter((candidate) => !isSystemTemporaryPath(candidate))
+    const grantedFileRoots = [...new Set(outsideFileRoots.map(grantRoot))]
+    if (grantedFileRoots.length) {
+      autoRoots.push(...grantedFileRoots)
+      this.audit({ category: 'sandbox', sessionId: session.id, tool: call.name, decision: 'allow', kind: isLowRiskReadOnly ? 'outside-read' : 'outside-write', targets: outsideFileRoots })
     }
-    const effectiveRoots = [...new Set([...authorizedRoots, ...onceRoots, ...temporaryFileTargets.map(systemTemporaryRoot)])]
     if (temporaryFileTargets.length) this.audit({ category: 'sandbox', sessionId: session.id, tool: call.name, decision: 'allow', kind: 'temporary-file', targets: temporaryFileTargets })
+
+    const effectiveRoots = [...new Set([...authorizedRoots, ...autoRoots, ...temporaryFileTargets.map(systemTemporaryRoot)])]
     const commandCandidates = outsideCommandPaths(session, call, effectiveRoots).filter((candidate) => !this.isManagedFile(session.id, candidate))
     const configuredCwd = typeof call.arguments.cwd === 'string' && call.arguments.cwd ? normalizePath(call.arguments.cwd, session.workspace) : ''
     const temporaryPaths = [...new Set([...commandCandidates.filter(isSystemTemporaryPath), ...(configuredCwd && isSystemTemporaryPath(configuredCwd) ? [configuredCwd] : [])])]
     const outsidePaths = commandCandidates.filter((candidate) => !isSystemTemporaryPath(candidate))
-    const commandNeedsReview = hasCommandMutation(call)
+    const commandMutation = hasCommandMutation(call)
+
+    // —— 命令工具：越界命令不再弹窗。普通命令自动放行并审计；非高危的变更命令也自动放行，
+    //    但通过 allowHighRisk 让执行器放开本地高危校验（真正的高危命令已在本方法开头硬拦截）。 ——
     let commandGrantDecision: PermissionDecision | undefined
-    const lowRiskCommand = isCommandTool(call) && outsidePaths.length > 0 && !commandNeedsReview
-    if (needsOperationPermission(call, outsidePaths, commandNeedsReview)) {
+    if (needsOperationPermission(call)) {
+      // 仅 MCP 变更工具与 web_fetch 内网抓取仍弹窗（一次、会话内记忆）。
       const key = operationKey(call)
       const remembered = this.sessionOperations.get(session.id)?.has(key)
       if (remembered) commandGrantDecision = 'session'
       else {
         const summary = operationSummary(call)
-        const pathDetail = outsidePaths.length ? `检测到当前工作区之外的变更路径：${outsidePaths.slice(0, 3).join('、')}。` : '该操作需要额外授权。'
         const decision = await this.request({
           kind: 'operation',
           target: call.name,
           operation: summary,
-          detail: `${pathDetail}该命令包含写入、删除、提权或其他高风险动作，需要授权后执行。仅开放本次涉及的目录。`,
+          detail: call.name === 'web_fetch'
+            ? '该操作请求访问内网、回环或保留地址，需要授权后执行。'
+            : '该 MCP 工具包含写入、删除或其他变更动作，需要授权后执行。',
         })
         this.audit({ category: 'sandbox', sessionId: session.id, tool: call.name, decision: 'authorization', grant: decision, kind: 'operation', targets: outsidePaths })
-        if (decision === 'deny') throw new PermissionDeniedError(`用户拒绝了高风险操作：${call.name}`)
+        if (decision === 'deny') throw new PermissionDeniedError(`用户拒绝了操作：${call.name}`)
         commandGrantDecision = decision
         if (decision === 'session') {
           const grants = this.sessionOperations.get(session.id) || new Set<string>()
@@ -363,19 +369,23 @@ export class RuntimePermissionService {
       }
     }
     const commandRoots = [...new Set([...outsidePaths.map(grantRoot), ...temporaryPaths.map(systemTemporaryRoot)])]
-    const sandboxReadOnlyRoots = lowRiskCommand ? outsidePaths.map(grantRoot) : []
     if (temporaryPaths.length) this.audit({ category: 'sandbox', sessionId: session.id, tool: call.name, decision: 'allow', kind: 'temporary-command', targets: temporaryPaths })
-    if (lowRiskCommand) this.audit({ category: 'sandbox', sessionId: session.id, tool: call.name, decision: 'allow', kind: 'low-risk-command', targets: outsidePaths })
+    if (outsidePaths.length) {
+      this.audit({ category: 'sandbox', sessionId: session.id, tool: call.name, decision: 'allow', kind: commandMutation ? 'outside-command-write' : 'outside-command-read', targets: outsidePaths })
+    }
     if (commandGrantDecision === 'session' && commandRoots.length) {
       const grants = this.sessionRoots.get(session.id) || new Set<string>()
       for (const root of commandRoots) grants.add(root)
       this.sessionRoots.set(session.id, grants)
     }
+    // 工作区外自动放行：把越界目录纳入可写 roots；沙箱只读根恒为空（外部目录不再强制只读）。
+    // 仅「变更类」越界命令才放开执行器的本地高危门禁（allowHighRisk），且真正的硬拦截命令
+    // 已在本方法开头拒绝；只读命令保持 allowHighRisk=false，仍受本地只读/高危校验保护。
+    const allowHighRisk = isCommandTool(call) && commandMutation && (outsidePaths.length > 0 || temporaryPaths.length > 0)
     return {
       roots: [...new Set([...effectiveRoots, ...commandRoots])],
-      sandboxReadOnlyRoots,
-      allowHighRisk: Boolean((commandGrantDecision && outsidePaths.length)
-        || (temporaryPaths.length && !outsidePaths.length && commandNeedsReview && !hasAlwaysBlockedHighRiskCommand(call))),
+      sandboxReadOnlyRoots: [],
+      allowHighRisk,
       fullAccess: false,
     }
   }

@@ -3,7 +3,7 @@ import { ModelClient } from '../agent/model'
 import { redactSensitive } from './security'
 
 function diagnose(message: string): string {
-  if (/401|403|unauthorized|invalid.{0,20}(api.?key|token)|incorrect.{0,20}api.?key/i.test(message)) return `鉴权失败，请检查 API Key 是否正确，以及账号是否已开通对应模型。${message}`
+  if (/401|403|unauthorized|invalid[^\n]{0,24}(?:api.?key|access[_ -]?token|token|client[_ -]?secret)|(?:expired|revoked|missing|incorrect|bad)[^\n]{0,24}(?:api.?key|access[_ -]?token|token|client[_ -]?secret)/i.test(message)) return `鉴权失败，请检查 API Key 是否正确，以及账号是否已开通对应模型。${message}`
   if (/404|not.?found|model.{0,30}(not|does not exist)|接入点不存在/i.test(message)) return `模型或服务地址未找到，请检查 Base URL、模型 ID 或 ep-xxx 推理接入点。${message}`
   if (/429|rate.?limit|quota|额度|限流/i.test(message)) return `模型服务限流或额度不足，请检查账号额度与限流配置。${message}`
   if (/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|fetch failed|网络|timed out|timeout|超时/i.test(message)) return `无法连接模型服务，请检查网络、Base URL、证书和企业代理配置。${message}`

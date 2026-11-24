@@ -254,7 +254,7 @@ function commandErrorGuidance(output: string): string {
 export function isHighRiskShellCommand(command: string): boolean {
   const forbidden = [
     /(?:^|[;&|]\s*)(?:sudo|su|doas)\b/i,
-    /\brm\s+-[^\s;]*(?=.*r)(?=.*f)/i,
+    /\brm\s+-[^\s;]*r[^\s;]*f|\brm\s+-[^\s;]*f[^\s;]*r/i,
     /\b(?:dd|mkfs|diskutil|hdiutil|shutdown|reboot|halt|poweroff)\b/i,
     /\b(?:nmap|masscan|zmap|arp-scan|nuclei|nikto)\b/i,
     /\bnc\s+-[a-z]*[zl]/i,

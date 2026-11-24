@@ -11,7 +11,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import type { AppSettings, ProviderSettings } from '../../shared/types'
+import type { ProviderSettings } from '../../shared/types'
 import { CapabilityDegrader, capabilityMatrix, tierLabel, type CapabilityMatrix } from './degradation'
 import { OllamaClient, toOpenAIBaseUrl } from './ollama-client'
 import { LocalRagService } from './local-rag'

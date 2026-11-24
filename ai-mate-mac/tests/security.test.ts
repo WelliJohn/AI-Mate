@@ -101,4 +101,26 @@ describe('workspace security', () => {
   it('redacts credentials and email addresses', () => {
     expect(redactSensitive({ apiKey: 'secret-value', email: 'person@example.com' })).toEqual({ apiKey: '[REDACTED]', email: '[EMAIL]' })
   })
+
+  it('recognizes lowercase and compound credential keys without truncating the key name', () => {
+    // 小写 token:、复合键 CLIENT_SECRET= / client_secret: 都应被识别并完整保留键名。
+    expect(redactSensitive('token: abc.def.ghi')).toBe('token=[REDACTED]')
+    expect(redactSensitive('line\ntoken: lowercasetokenvalue')).toBe('line\ntoken=[REDACTED]')
+    expect(redactSensitive('CLIENT_SECRET=supersecretvalue')).toBe('CLIENT_SECRET=[REDACTED]')
+    expect(redactSensitive('client_secret: abc123')).toBe('client_secret=[REDACTED]')
+    expect(redactSensitive('ACCESS_TOKEN=tok_v2_8899')).toBe('ACCESS_TOKEN=[REDACTED]')
+    expect(redactSensitive('my_token: xyz')).toBe('my_token=[REDACTED]')
+    // 不能再产出旧实现里的字面量 $1 残缺替换。
+    expect(redactSensitive('CLIENT_SECRET=supersecretvalue')).not.toContain('$1')
+    // 值被打码，密钥本体不外泄。
+    expect(String(redactSensitive('CLIENT_SECRET=supersecretvalue'))).not.toContain('supersecretvalue')
+  })
+
+  it('does not treat usage and token-count fields as credentials', () => {
+    // 与凭证无关、仅含 token 子串的计量/统计字段不应被整体打码。
+    const payload = { maxTokens: 4096, tokenCount: 120, completionTokens: 20, name: 'demo' }
+    expect(redactSensitive(payload)).toEqual(payload)
+    // 纯字符串里的 max_tokens 参数提示不是键值凭证，保持原样。
+    expect(redactSensitive('error: reduce max_tokens for this request')).toBe('error: reduce max_tokens for this request')
+  })
 })
