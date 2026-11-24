@@ -3,6 +3,36 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.1.3] — 2026
+
+macOS 与 Windows 同源客户端（同一套 `ai-mate-mac` 源码构建）的权限、文件页与凭证识别修复版本。
+
+### 修复（Fixed）
+
+- **工作区外操作不再逐项弹窗打断**：对授权工作区之外的普通文件读取、写入、覆盖、删除以及
+  越界命令，改为自动放行并把决策写入本地审计（`audit.jsonl`，区分 `outside-read` /
+  `outside-write` / `outside-command-read` / `outside-command-write` 等类型），不再弹出
+  授权对话框。安全底线保持不变并在权限层前置硬拦截，完全访问模式也不能绕过：
+  - 私钥、`.env`、云凭证、证书等敏感资源一律硬拒绝；
+  - `sudo` / `rm -rf` / 提权、磁盘格式化、关机、内网扫描等高危命令一律硬拦截（不弹窗、不放行）；
+  - 仅 MCP 变更类工具与 `web_fetch` 显式抓取内网/回环地址仍弹窗一次，并在会话内记忆选择。
+- 修复 Windows 同源客户端仍沿用「工作区外一律弹窗」旧策略、且缺少敏感资源硬拒绝与统一审计的
+  问题，两端权限判定、审计字段与测试用例对齐。
+- 修复 `rm -f <含 r/f 字符的路径>` 被高危命令正则误判为 `rm -rf` 的缺陷：原正则用 `.*`
+  前瞻扫描整条命令，会把路径里同时出现 `r`、`f` 的普通单参删除误拦，现仅在参数标志位内匹配。
+- **文件页底部文件看不到、无法滚动**：`.file-layout` 原先写死 `height: calc(100vh - 190px)`
+  且 `overflow: hidden`，未计入页头实际高度导致底部被裁切。改为 flex 自适应剩余高度
+  （`.files-page` 纵向铺满、`.file-layout` 用 `flex:1; min-height:0`），文件列表在面板内部
+  独立滚动，表头与底部「N 个项目」计数栏始终可见。
+- **凭证识别正则缺陷**：
+  - 修复小写 `token:`、`CLIENT_SECRET=xxx`、`client_secret:` 等键名无法识别的问题；
+  - 修复无左边界 + 非捕获组替换导致 `CLIENT_SECRET=xxx` 被截断成
+    `CLIENT_$1=[REDACTED]`、并把复合键里的 `SECRET` 误判成独立 `API_KEY` 的问题，
+    现以负向后顾锚定完整键名并保留键名输出（如 `CLIENT_SECRET=[REDACTED]`）；
+  - `isCredentialAuthError` 移除裸 `token` 关键字判定，`max_tokens`、token 用量/限流等
+    无关错误不再把正常凭证误标为失效；`markAuthError` 内部再加一道精准命中兜底，仅真正的
+    鉴权失败（401/403、invalid/expired token、EAUTH 等）才标记凭证过期。
+
 ## [1.1.2] — 2026
 
 面向 macOS 用户的安装体验修复版本，应用功能与 1.1.1 一致。

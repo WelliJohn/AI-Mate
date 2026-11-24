@@ -68,4 +68,24 @@ describe('credential lifecycle', () => {
     expect(isCredentialAuthError('HTTP 429 quota exceeded')).toBe(false)
     expect(isCredentialAuthError('ENOTFOUND proxy.internal')).toBe(false)
   })
+
+  it('ignores unrelated TOKEN wording and still catches qualified token auth failures', () => {
+    expect(isCredentialAuthError('this model supports at most 8192 max_tokens')).toBe(false)
+    expect(isCredentialAuthError('token limit exceeded, please reduce context')).toBe(false)
+    expect(isCredentialAuthError('completionTokens 120 is over the cap')).toBe(false)
+    expect(isCredentialAuthError('invalid access token used for request')).toBe(true)
+    expect(isCredentialAuthError('token expired or revoked')).toBe(true)
+    expect(isCredentialAuthError('Invalid bearer token: bad signature')).toBe(true)
+    expect(isCredentialAuthError('invalid client_secret provided')).toBe(true)
+  })
+
+  it('markAuthError leaves valid credentials untouched for non-auth errors', () => {
+    const manager = new CredentialManager(store, () => undefined)
+    const reference = { kind: 'model' as const, name: 'DeepSeek' }
+    manager.markValid(reference)
+    const states = manager.markAuthError(reference, 'max_tokens 8192 exceeds the model limit')
+    expect(states[0]).toMatchObject({ id: 'model', status: 'valid' })
+    manager.markAuthError(reference, 'HTTP 401 invalid access token')
+    expect(manager.list()[0]).toMatchObject({ id: 'model', status: 'expired' })
+  })
 })

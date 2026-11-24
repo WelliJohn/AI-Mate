@@ -190,7 +190,9 @@ export class ToolExecutor {
     private emit: (event: RunEvent) => void,
     permissionPrompt?: PermissionPrompt,
   ) {
-    this.permissions = new RuntimePermissionService(permissionPrompt)
+    this.permissions = new RuntimePermissionService(permissionPrompt, (entry) => {
+      this.store.audit(redactSensitive(entry) as Record<string, unknown>)
+    })
   }
 
   clearSessionPermissions(sessionId: string): void {
@@ -486,15 +488,18 @@ export class ToolExecutor {
       if (repeated) throw new Error('相同操作已连续重复多次，本次已跳过。请根据前面的结果继续；如果还需要操作，请调整参数，不要重复相同请求')
       if (call.argumentError) throw new Error(`${call.argumentError}，请重新调用 ${call.name} 并严格提供符合 Schema 的 JSON 对象参数`)
       if (!knownTools.has(call.name)) throw new Error('该工具未在当前技能或角色中启用')
-      const roots = [...settings.workspaceRoots, ...(this.runRoots.get(runId) || []), ...this.activeSkills(runId).map((skill) => skill.resourcesPath).filter((root): root is string => Boolean(root))]
-      const permission = await this.permissions.authorize(session, call, roots, settings.allowShell, this.isAttachmentOnly(runId))
+      const resourceRoots = this.activeSkills(runId).map((skill) => skill.resourcesPath).filter((root): root is string => Boolean(root))
+      // 与 macOS 端一致：显式纳入当前会话工作区（agent 模式为当天日期目录），
+      // 再叠加授权工作区、运行根与技能资源根，避免日期目录内文件被误判为越界。
+      const roots = [session.workspace, ...settings.workspaceRoots, ...(this.runRoots.get(runId) || []), ...resourceRoots]
+      const permission = await this.permissions.authorize(session, call, roots, settings.allowShell, this.isAttachmentOnly(runId), resourceRoots)
       if (call.name.startsWith('mcp__')) result = await this.mcp.callTool(call.name, call.arguments)
       else {
         result = await executeLocalTool(call.name, call.arguments, {
           workspace: session.workspace,
           roots: permission.roots,
           readFiles: this.runReadFiles.get(runId),
-          readResourceRoots: this.activeSkills(runId).map((skill) => skill.resourcesPath).filter((root): root is string => Boolean(root)),
+          readResourceRoots: resourceRoots,
           allowShell: settings.allowShell,
           allowHighRisk: permission.allowHighRisk,
           fullAccess: permission.fullAccess,

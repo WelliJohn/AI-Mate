@@ -28,4 +28,21 @@ describe('workspace security', () => {
   it('redacts credentials and email addresses', () => {
     expect(redactSensitive({ apiKey: 'secret-value', email: 'person@example.com' })).toEqual({ apiKey: '[REDACTED]', email: '[EMAIL]' })
   })
+
+  it('recognizes lowercase and compound credential keys without truncating the key name', () => {
+    expect(redactSensitive('token: abc.def.ghi')).toBe('token=[REDACTED]')
+    expect(redactSensitive('line\ntoken: lowercasetokenvalue')).toBe('line\ntoken=[REDACTED]')
+    expect(redactSensitive('CLIENT_SECRET=supersecretvalue')).toBe('CLIENT_SECRET=[REDACTED]')
+    expect(redactSensitive('client_secret: abc123')).toBe('client_secret=[REDACTED]')
+    expect(redactSensitive('ACCESS_TOKEN=tok_v2_8899')).toBe('ACCESS_TOKEN=[REDACTED]')
+    expect(redactSensitive('my_token: xyz')).toBe('my_token=[REDACTED]')
+    expect(redactSensitive('CLIENT_SECRET=supersecretvalue')).not.toContain('$1')
+    expect(String(redactSensitive('CLIENT_SECRET=supersecretvalue'))).not.toContain('supersecretvalue')
+  })
+
+  it('does not treat usage and token-count fields as credentials', () => {
+    const payload = { maxTokens: 4096, tokenCount: 120, completionTokens: 20, name: 'demo' }
+    expect(redactSensitive(payload)).toEqual(payload)
+    expect(redactSensitive('error: reduce max_tokens for this request')).toBe('error: reduce max_tokens for this request')
+  })
 })

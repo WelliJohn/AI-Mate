@@ -68,17 +68,28 @@ export function resolveAuthorizedPath(input: string, workspace: string, roots: s
   return candidate
 }
 
+// 凭证键名识别（声明式）：
+// - 左侧用负向后顾 (?<![A-Za-z0-9_]) 锚定键名起点，避免把 CLIENT_SECRET 中的
+//   SECRET、my_token 中的 token 当作独立键名截断匹配（旧实现无左边界且替换组
+//   为非捕获组，会产出 `CLIENT_$1=[REDACTED]` 这类残缺/误判结果）。
+// - 显式纳入 client_secret/access_token/refresh_token 等复合凭证名。
+// - 捕获组保留完整键名，替换后形如 `CLIENT_SECRET=[REDACTED]`。
+const sensitiveKeyValuePattern = /(?<![A-Za-z0-9_])([A-Za-z0-9_-]*(?:api[_-]?key|authorization|access[_-]?token|refresh[_-]?token|client[_-]?secret|token|password|secret))\s*[:=]\s*["']?[^\s,"']+/gi
+// 结构化对象的键名脱敏：仅命中完整的凭证键，避免误伤 maxTokens、tokenCount 等
+// 与凭证无关、仅包含 token 子串的统计/计量字段。
+const sensitiveKeyNamePattern = /^(?:[A-Za-z0-9_-]*(?:api[_-]?key|authorization|access[_-]?token|refresh[_-]?token|client[_-]?secret|token|password|secret))$/i
+
 export function redactSensitive(value: unknown): unknown {
   if (typeof value === 'string') {
     return value
-      .replace(/(?:api[_-]?key|authorization|token|password|secret)\s*[:=]\s*["']?[^\s,"']+/gi, '$1=[REDACTED]')
+      .replace(sensitiveKeyValuePattern, '$1=[REDACTED]')
       .replace(/\b(?:sk|ak|rk)_[A-Za-z0-9_-]{12,}\b/g, '[REDACTED]')
       .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[EMAIL]')
   }
   if (Array.isArray(value)) return value.map(redactSensitive)
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => {
-      if (/key|token|password|secret|authorization|env/i.test(key)) return [key, '[REDACTED]']
+      if (sensitiveKeyNamePattern.test(key)) return [key, '[REDACTED]']
       return [key, redactSensitive(item)]
     }))
   }

@@ -7,7 +7,11 @@ const expiryReason = '凭证已到配置的有效期，请重新配置'
 
 export function isCredentialAuthError(value: unknown): boolean {
   const message = value instanceof Error ? value.message : String(value)
-  return /\b401\b|\b403\b|unauthori[sz]ed|invalid.{0,24}(api.?key|token|credential)|incorrect.{0,24}api.?key|authentication failed|\bEAUTH\b|\b53[45]\b|鉴权失败/i.test(message)
+  // 不使用裸 `token` 判定，避免把 max_tokens、token limit 等用量/参数错误误判成鉴权失败。
+  // token 必须独立成词（负向后顾排除 xxx_token/max_tokens），并且邻近出现鉴权语义
+  // 限定词（invalid/expired/revoked/missing/...，限定词可在 token 之前或之后）。
+  // HTTP 状态码、unauthorized、SMTP EAUTH/534/535 等保持精准命中。
+  return /\b401\b|\b403\b|unauthori[sz]ed|authentication failed|\bEAUTH\b|\b53[45]\b|鉴权失败|invalid[^\n]{0,24}(?:api.?key|credential|client[_ -]?secret)|(?:expired|revoked|missing|malformed|incorrect|bad|invalid)[^\n]{0,24}(?:api.?key|credential|client[_ -]?secret)|(?<![A-Za-z0-9_])token[^\n]{0,24}(?:expired|revoked|invalid|malformed|missing|denied|rejected|bad signature)|(?:expired|revoked|invalid|malformed|missing|incorrect|bad|denied|rejected)[^\n]{0,24}(?<![A-Za-z0-9_])token/i.test(message)
 }
 
 export class CredentialManager {
@@ -65,6 +69,10 @@ export class CredentialManager {
   }
 
   markAuthError(reference: CredentialReference, error: unknown): CredentialState[] {
+    // 精准命中：只有确属鉴权失败的错误才把凭证标记为失效，避免无关 TOKEN
+    // （用量、限流、max_tokens 参数等）误伤正常凭证。调用方已先行判断，
+    // 这里再兜底一次，保证该方法本身的契约安全。
+    if (!isCredentialAuthError(error)) return this.list()
     const states = this.store.getCredentialStates()
     const previous = states.find((item) => item.id === credentialId(reference.kind, reference.resourceId))
     if (previous?.status === 'expired' && previous.name === reference.name) return states
