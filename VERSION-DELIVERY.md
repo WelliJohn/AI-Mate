@@ -1,6 +1,6 @@
 # 社区开源版交付清单（VERSION-DELIVERY）
 
-版本目录：`01-community-core/`　当前版本：**1.1.3**
+版本目录：`01-community-core/`　当前版本：**1.1.4**
 交付形态：本地优先的 Electron 客户端（直连优先，macOS + Windows 同源）+ 可选的无状态模型网关
 许可模式：**Open Core 双许可 —— Apache License 2.0 + 商业许可（二选一）**
 
@@ -52,7 +52,7 @@
 ## 5. 验证方式
 
 ```bash
-# 客户端：lint + 类型检查 + 311 个测试 + 构建
+# 客户端：lint + 类型检查 + 320 个测试（2 个跳过）+ 构建
 cd ai-mate-mac && npm ci && npm run check
 
 # 可选网关：10 个测试（转发/SSE/鉴权/CORS/health），无需数据库
@@ -64,9 +64,9 @@ cd ai-mate-server && mvn test
 
 ## 6. 交付物
 
-- macOS 安装包：`ai-mate-mac/release/AI-Mate-1.1.2-arm64.dmg` / `-x64.dmg` 与同名 `.zip`
+- macOS 安装包：`ai-mate-mac/release/AI-Mate-1.1.4-arm64.dmg` / `-x64.dmg` 与同名 `.zip`
   （ad-hoc 签名；正式分发建议 Developer ID 签名 + 公证）。
-- Windows 安装包：`AI-Mate-Setup-1.1.2-x64.exe`（NSIS）、`AI-Mate-Portable-1.1.2-x64.exe`
+- Windows 安装包：`AI-Mate-Setup-1.1.4-x64.exe`（NSIS）、`AI-Mate-Portable-1.1.4-x64.exe`
   （绿色版）、Windows on ARM 的 `-arm64.exe`；更新清单 `latest.yml`。
 - 应用内自动更新元数据：macOS `latest-mac.yml`、Windows `latest.yml`（含 SHA-512）。
 - 网关可执行包：`ai-mate-server/target/ai-mate-core.jar`（可独立 `java -jar` 运行）。

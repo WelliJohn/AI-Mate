@@ -3,6 +3,17 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.1.4] — 2026
+
+纯发布工程修复版本，应用功能与 1.1.3 完全一致。
+
+### 修复（Fixed）
+
+- 修复私有仓库发布后校验环节误报 404 的问题：`verify-published.mjs` 原先直接以原始 URL
+  下载 `latest-mac.yml` / `latest.yml`，私有仓库的 Release 资产下载需要走 GitHub Assets API
+  并携带令牌，导致清单校验在发布实际成功后仍因 404 失败。现改为通过 assets API 解析下载地址，
+  私有 / 公共仓库均能正确校验已发布清单，不再误判发布失败。
+
 ## [1.1.3] — 2026
 
 macOS 与 Windows 同源客户端（同一套 `ai-mate-mac` 源码构建）的权限、文件页与凭证识别修复版本。

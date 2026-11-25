@@ -93,11 +93,12 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 ---
 
-## 📣 最近更新（v1.1.2）
+## 📣 最近更新（v1.1.4）
 
-- 🛠️ 修复 macOS 提示「已损坏，无法打开」：DMG 内置一键 Gatekeeper 解封工具，双击即可修复
-- 🔧 应用内自动更新清单双架构修复（1.1.1），Apple Silicon / Intel 与 Windows x64 / ARM 均能正确收到更新
-- 🆕 **7 家直连厂商模板**：腾讯云（混元 TokenHub）、Kimi、智谱 GLM、MiniMax、百度千帆、华为云盘古、小米 MiMo —— 粘贴 Key 即用，地址与模型名按官方文档逐条核对
+- 🛠️ 工作区外文件读写与越界命令改为自动放行并写本地审计，不再逐项弹窗打断；私钥/`.env`/云凭证等敏感资源与高危命令保持硬拦截（1.1.3）
+- 🔧 修复文件页底部被裁切无法滚动、凭证识别正则误判（小写 `token:`、`CLIENT_SECRET=` 等）的问题（1.1.3）
+- 🚦 修复私有仓库发布后清单校验误报 404：改为经 GitHub Assets API 下载更新清单，发布校验不再误失败（1.1.4）
+- 🛡️ macOS 提示「已损坏，无法打开」时，DMG 内置一键 Gatekeeper 解封工具，双击即可修复（1.1.2）
 - 📦 完整记录见 [CHANGELOG.md](./CHANGELOG.md)
 
 ---
@@ -170,17 +171,17 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 📦 下载安装
 
-**👉 [点此下载最新版 v1.1.2](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
+**👉 [点此下载最新版 v1.1.4](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
 双击即用，无需注册、无需配置服务器。也可持续从 [全部 Release](https://github.com/WelliJohn/AI-Mate/releases) 获取历史版本。
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
-| `AI-Mate-1.1.2-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
-| `AI-Mate-1.1.2-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-Setup-1.1.2-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
-| `AI-Mate-Setup-1.1.2-arm64.exe` | Windows on ARM | ARM64 安装包 |
-| `AI-Mate-Portable-1.1.2-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-1.1.2-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `AI-Mate-1.1.4-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-1.1.4-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-Setup-1.1.4-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
+| `AI-Mate-Setup-1.1.4-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-1.1.4-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `AI-Mate-1.1.4-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
 | `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
 > macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如提示
