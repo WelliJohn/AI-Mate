@@ -51,9 +51,12 @@ jobs:
 
       - name: Report early heartbeat (checkout done)
         if: github.event_name == 'push' || inputs.release_tag != ''
+        # 状态上报仅为可观测性旁路，任何失败（含 release-status 分支并发推送竞态）都不得阻断发布。
+        continue-on-error: true
         shell: bash
         env:
           GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
+          AIMATE_RELEASE_TAG: ${{ env.AIMATE_RELEASE_TAG }}
         run: bash scripts/publish-status.sh heartbeat
 
       - name: Setup Node.js
@@ -101,6 +104,7 @@ jobs:
         shell: bash
         env:
           GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
+          AIMATE_RELEASE_TAG: ${{ env.AIMATE_RELEASE_TAG }}
         run: node scripts/ensure-release.mjs
 
       - name: Build & publish x64 (NSIS + portable)
@@ -120,6 +124,7 @@ jobs:
         shell: bash
         env:
           GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
+          AIMATE_RELEASE_TAG: ${{ env.AIMATE_RELEASE_TAG }}
         run: node scripts/publish-merged-manifest.mjs --platform windows
 
       - name: Verify published release and record status
@@ -127,6 +132,7 @@ jobs:
         shell: bash
         env:
           GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
+          AIMATE_RELEASE_TAG: ${{ env.AIMATE_RELEASE_TAG }}
         run: node scripts/verify-published.mjs /tmp/release-status/status.md
 
       - name: Publish status branch (observable via git)
@@ -134,6 +140,7 @@ jobs:
         shell: bash
         env:
           GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
+          AIMATE_RELEASE_TAG: ${{ env.AIMATE_RELEASE_TAG }}
         run: bash scripts/publish-status.sh done /tmp/release-status/status.md
 
       - name: Build without publish (no release tag)
@@ -160,4 +167,5 @@ jobs:
         shell: bash
         env:
           GITHUB_REF_NAME: ${{ env.AIMATE_RELEASE_TAG }}
+          AIMATE_RELEASE_TAG: ${{ env.AIMATE_RELEASE_TAG }}
         run: bash scripts/publish-status.sh failed

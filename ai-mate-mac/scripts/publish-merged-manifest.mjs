@@ -33,11 +33,13 @@ if (!manifestName) {
   console.error('必须指定 --platform mac 或 --platform windows')
   process.exit(1)
 }
-const tag = process.env.GITHUB_REF_NAME
+// 内置 GITHUB_REF_NAME 无法被 env: 覆盖，dispatch 在 main 上运行时会误读为 "main"，
+// 统一以自定义 AIMATE_RELEASE_TAG 为准，GITHUB_REF_NAME 仅作兜底。
+const tag = process.env.AIMATE_RELEASE_TAG || process.env.GITHUB_REF_NAME
 const repo = process.env.GITHUB_REPOSITORY
 const token = process.env.GH_TOKEN
 if (!tag || !repo || !token) {
-  console.error('缺少 GITHUB_REF_NAME / GITHUB_REPOSITORY / GH_TOKEN 环境变量')
+  console.error('缺少 AIMATE_RELEASE_TAG(或 GITHUB_REF_NAME) / GITHUB_REPOSITORY / GH_TOKEN 环境变量')
   process.exit(1)
 }
 

@@ -8,7 +8,9 @@ set -euo pipefail
 STAGE="${1:-heartbeat}"
 STATUS_FILE="${2:-}"
 PLATFORM="${AIMATE_RELEASE_PLATFORM:-unknown}"
-TAG="${GITHUB_REF_NAME:-unknown}"
+# 内置 GITHUB_REF_NAME 无法被工作流 env: 覆盖（workflow_dispatch 在 main 上运行时会是 "main"），
+# 统一以自定义 AIMATE_RELEASE_TAG 为准，GITHUB_REF_NAME 仅作兜底。
+TAG="${AIMATE_RELEASE_TAG:-${GITHUB_REF_NAME:-unknown}}"
 WORK="$(mktemp -d)"
 # 步骤级 env 只透传了 GH_TOKEN（job env），这里做回退，避免 set -u 下 GITHUB_TOKEN 未绑定。
 TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
@@ -72,5 +74,23 @@ fi
 
 git add "$OUT"
 git commit -m "release(${PLATFORM}): ${STAGE} for ${TAG}" || true
-git push origin release-status
+# mac 与 windows 发布工作流会在同一 tag 上并发推送本分支，后推者会因 non-fast-forward
+# 被拒（! [rejected] fetch first），曾导致心跳步骤直接失败、整条发布链路被跳过。
+# 这里做有限次 rebase 重试，吸收两个工作流之间的推送竞态。
+pushed=0
+for attempt in 1 2 3 4 5; do
+  if git push origin release-status 2>/tmp/publish-status-push.err; then
+    pushed=1
+    break
+  fi
+  echo "publish-status.sh: 第 ${attempt} 次推送失败，rebase 远端后重试：" >&2
+  cat /tmp/publish-status-push.err >&2
+  git pull --rebase origin release-status || true
+  sleep $((attempt * 3))
+done
+if [ "$pushed" -ne 1 ]; then
+  echo "publish-status.sh: 多次重试后仍推送失败，放弃状态上报（不阻断发布主链路）。" >&2
+  cat /tmp/publish-status-push.err >&2
+  exit 1
+fi
 rm -rf "$WORK"

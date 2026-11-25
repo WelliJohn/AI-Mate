@@ -10,7 +10,9 @@
 import fs from 'node:fs'
 
 const api = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}`
-const tag = process.env.GITHUB_REF_NAME
+// 内置 GITHUB_REF_NAME 无法被 env: 覆盖，dispatch 在 main 上运行时会误读为 "main"，
+// 统一以自定义 AIMATE_RELEASE_TAG 为准，GITHUB_REF_NAME 仅作兜底。
+const tag = process.env.AIMATE_RELEASE_TAG || process.env.GITHUB_REF_NAME
 const output = process.argv[2]
 
 if (!tag || !process.env.GH_TOKEN) {

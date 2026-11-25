@@ -42,9 +42,15 @@ async function request(method, path, body) {
 }
 
 async function main() {
-  const tag = process.env.GITHUB_REF_NAME
+  // 注意：内置 GITHUB_REF_NAME 无法被工作流 env: 覆盖，workflow_dispatch 在 main 上运行时
+  // 会读到 "main" 而非目标 tag。统一以自定义 AIMATE_RELEASE_TAG 为准，GITHUB_REF_NAME 兜底。
+  const tag = process.env.AIMATE_RELEASE_TAG || process.env.GITHUB_REF_NAME
   if (!tag) {
-    console.log('非 tag 触发（GITHUB_REF_NAME 为空），跳过 release 预创建。')
+    console.log('非 tag 触发（AIMATE_RELEASE_TAG / GITHUB_REF_NAME 均为空），跳过 release 预创建。')
+    return
+  }
+  if (!/^v\d+\.\d+\.\d+/.test(tag)) {
+    console.log(`目标引用 ${tag} 不是版本 tag，跳过 release 预创建。`)
     return
   }
   if (!process.env.GH_TOKEN) {
