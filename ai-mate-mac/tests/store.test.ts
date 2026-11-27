@@ -398,14 +398,21 @@ describe('local persistence', () => {
     const result = await executeLocalTool('run_command', { command: 'python3', args: ['-c', 'import six; print(six.__version__)'] }, context)
     expect(result).toContain('1.16.0')
   }, 60000)
-  // 真实联网安装依赖，受 CI 网络/镜像可用性影响；默认在 CI 环境跳过，本地或显式开启时运行。
-  const itNetwork = process.env.AIMATE_RUN_NETWORK_TESTS === '1' ? it : it.skip
-  itNetwork('installs npm packages into the managed global prefix', async () => {
+  // 安装本地临时包（不联网），验证 npm 全局安装落在应用托管的 prefix 目录内，
+  // CI 双平台都能确定性运行，不受网络与镜像可用性影响。
+  it('installs local npm packages into the managed global prefix', async () => {
     const dependencyRoot = path.join(root, 'managed-deps')
     const context = { workspace: root, roots: [root], allowShell: true, dependencyRoot }
-    await executeLocalTool('run_command', { command: 'npm', args: ['install', '--global', '--ignore-scripts', '--no-audit', '--no-fund', 'semver@7.6.3'] }, context)
-    expect(fs.existsSync(path.join(dependencyRoot, 'npm', 'lib', 'node_modules', 'semver', 'package.json'))).toBe(true)
-  })
+    const packageDir = path.join(root, 'local-pkg')
+    fs.mkdirSync(packageDir, { recursive: true })
+    fs.writeFileSync(path.join(packageDir, 'package.json'), JSON.stringify({ name: 'aimate-local-pkg', version: '1.0.0', main: 'index.js' }))
+    fs.writeFileSync(path.join(packageDir, 'index.js'), 'module.exports = 1\n')
+    await executeLocalTool('run_command', { command: 'npm', args: ['install', '--global', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline', packageDir] }, context)
+    const prefix = path.join(dependencyRoot, 'npm')
+    const installed = [path.join(prefix, 'lib', 'node_modules', 'aimate-local-pkg', 'package.json'), path.join(prefix, 'node_modules', 'aimate-local-pkg', 'package.json')]
+      .some((candidate) => fs.existsSync(candidate))
+    expect(installed).toBe(true)
+  }, 60000)
   itMac('returns concise command errors with stderr and exit codes instead of the sandbox profile', async () => {
     const context = { workspace: root, roots: [root], allowShell: true }
     const result = await executeLocalTool('run_command', { command: 'python3', args: ['-c', "import sys; sys.stderr.write('具体脚本错误'); sys.exit(3)"] }, context)

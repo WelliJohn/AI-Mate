@@ -9,12 +9,16 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { AlignmentType, Document, HeadingLevel, LineRuleType, Packer, Paragraph, PatchType, ShadingType, Table, TableCell, TableLayoutType, TableRow, TextRun, VerticalAlignTable, WidthType, patchDocument } from 'docx'
+import { AlignmentType, BorderStyle, Document, HeadingLevel, LineRuleType, Packer, Paragraph, PatchType, ShadingType, Table, TableCell, TableLayoutType, TableRow, TextRun, VerticalAlignTable, WidthType, patchDocument } from 'docx'
 import PptxGenJS from 'pptxgenjs'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
 import { resolveAuthorizedPath } from '../services/security'
 import { createPdf } from './pdf'
+import { docxFontStack, DOCX_CJK_FONTS, type DocxFontRole } from './fonts'
+import { parseMarkdown, type InlineRun } from './markdown'
+import { loadDocumentImages, type ImageAsset } from './images'
+import { buildPresentation } from './pptx-engine'
 
 interface SectionInput {
   heading?: string
@@ -28,6 +32,10 @@ export interface DocumentInput {
   format?: 'docx' | 'pptx' | 'xlsx' | 'pdf' | 'md'
   sections?: SectionInput[]
   rows?: Array<Record<string, unknown>>
+  /** 封面/首页副标题。 */
+  subtitle?: string
+  /** 配图（PDF / PPTX）：工作区内的图片路径或 data URL。 */
+  images?: unknown[]
 }
 
 function decodeXml(value: string): string {
@@ -157,9 +165,119 @@ function normalizeSections(input: unknown): NormalizedSection[] {
   }))
 }
 
+/**
+ * 行距令牌：Word 使用 `auto` 行距规则（1.5 / 1.25 倍），行高随字号自适应缩放。
+ * 旧实现用固定磅值 + exact 规则，字号放大后中文会被上沿裁切。
+ */
+const LINE_SPACING = { body: 360, heading: 320, compact: 300 } as const
+
+/** 跨平台字体栈：拉丁字体 + Office 双端内置中文字体（宋体/黑体/仿宋/楷体）。 */
+function runFont(role: DocxFontRole): { ascii: string; hAnsi: string; cs: string; eastAsia: string } {
+  return docxFontStack(role)
+}
+
+/** 代码片段：等宽拉丁字体 + 中文回退到正文中文字体。 */
+const CODE_FONT = { ascii: 'Consolas', hAnsi: 'Consolas', cs: 'Consolas', eastAsia: DOCX_CJK_FONTS.body }
+
+const HEADING_LEVELS = [
+  HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3,
+  HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6,
+] as const
+
+function headingLevel(level: number): (typeof HEADING_LEVELS)[number] {
+  return HEADING_LEVELS[Math.min(Math.max(level, 1), 6) - 1]
+}
+
+function tableCell(value: unknown, isHeader: boolean, scaleWord: (size: number) => number): TableCell {
+  return new TableCell({
+    shading: { type: ShadingType.CLEAR, fill: isHeader ? 'F2F2F2' : 'FFFFFF' },
+    margins: { top: 120, bottom: 120, left: 140, right: 140 },
+    verticalAlign: VerticalAlignTable.CENTER,
+    children: [new Paragraph({
+      spacing: { after: 0, line: LINE_SPACING.compact, lineRule: LineRuleType.AUTO },
+      children: [new TextRun({ text: readableContent(value), font: runFont(isHeader ? 'heading' : 'body'), bold: isHeader, size: scaleWord(21), color: '000000' })],
+    })],
+  })
+}
+
+function buildTable(header: string[], body: unknown[][], scaleWord: (size: number) => number): Table {
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    layout: TableLayoutType.AUTOFIT,
+    rows: [
+      new TableRow({ tableHeader: true, cantSplit: true, children: header.map((key) => tableCell(key, true, scaleWord)) }),
+      ...body.map((row) => new TableRow({ cantSplit: true, children: row.map((value) => tableCell(value, false, scaleWord)) })),
+    ],
+  })
+}
+
+function inlineTextRuns(runs: InlineRun[], role: DocxFontRole, scaleWord: (size: number) => number): TextRun[] {
+  return runs.map((run) => new TextRun({
+    text: run.text,
+    font: run.code ? CODE_FONT : runFont(role),
+    bold: run.bold || undefined,
+    italics: run.italic || undefined,
+    color: run.link ? '1F4E79' : '000000',
+    size: scaleWord(role === 'quote' ? 27 : 29),
+  }))
+}
+
+/**
+ * Markdown 原生渲染：标题转 Word 标题样式、加粗/斜体转字符样式、列表转项目符号、
+ * 代码转等宽底纹段落、表格转真实 Word 表格，不再把 `#`、`**` 这些标记原样写进文档。
+ */
+function markdownChildren(source: string, scaleWord: (size: number) => number): Array<Paragraph | Table> {
+  const children: Array<Paragraph | Table> = []
+  for (const block of parseMarkdown(source)) {
+    if (block.type === 'heading') {
+      children.push(new Paragraph({
+        heading: headingLevel(block.level + 1),
+        keepNext: true,
+        spacing: { before: 240, after: 120, line: LINE_SPACING.heading, lineRule: LineRuleType.AUTO },
+        children: [new TextRun({ text: block.text, font: runFont('heading'), bold: true, size: scaleWord(27), color: '000000' })],
+      }))
+    } else if (block.type === 'paragraph') {
+      children.push(new Paragraph({
+        alignment: AlignmentType.JUSTIFIED,
+        indent: { firstLine: 580 },
+        spacing: { after: 0, line: LINE_SPACING.body, lineRule: LineRuleType.AUTO },
+        children: inlineTextRuns(block.runs, 'body', scaleWord),
+      }))
+    } else if (block.type === 'bullet') {
+      children.push(new Paragraph({
+        bullet: { level: 0 },
+        spacing: { after: 0, line: LINE_SPACING.body, lineRule: LineRuleType.AUTO },
+        children: inlineTextRuns(block.runs, 'body', scaleWord),
+      }))
+    } else if (block.type === 'quote') {
+      children.push(new Paragraph({
+        indent: { left: 560, right: 280 },
+        spacing: { after: 80, line: LINE_SPACING.body, lineRule: LineRuleType.AUTO },
+        children: inlineTextRuns(block.runs, 'quote', scaleWord),
+      }))
+    } else if (block.type === 'code') {
+      for (const line of block.lines) {
+        children.push(new Paragraph({
+          shading: { type: ShadingType.CLEAR, fill: 'F1F5F9' },
+          spacing: { after: 0, line: LINE_SPACING.compact, lineRule: LineRuleType.AUTO },
+          children: [new TextRun({ text: line || ' ', font: CODE_FONT, size: scaleWord(21), color: '1F2937' })],
+        }))
+      }
+    } else if (block.type === 'divider') {
+      children.push(new Paragraph({
+        border: { bottom: { color: 'D0D7DE', style: BorderStyle.SINGLE, size: 6, space: 1 } },
+        spacing: { after: 160, line: LINE_SPACING.compact, lineRule: LineRuleType.AUTO },
+        children: [new TextRun({ text: ' ' })],
+      }))
+    } else if (block.type === 'table') {
+      children.push(buildTable(block.header, block.rows, scaleWord))
+    }
+  }
+  return children
+}
+
 export async function createDocument(input: DocumentInput, workspace: string, roots: string[], fontScale = 1.1, onTarget?: (target: string) => void): Promise<string> {
   const scale = Number.isFinite(fontScale) ? Math.max(1, Math.min(1.5, fontScale)) : 1.1
-  const scaledFont = (size: number) => Math.round(size * scale * 10) / 10
   const scaledWordFont = (size: number) => Math.round(size * scale)
   const scaledExcelFont = (size: number) => Math.round(size * scale)
   const scaledLayout = (size: number) => Math.ceil(size * scale)
@@ -174,6 +292,9 @@ export async function createDocument(input: DocumentInput, workspace: string, ro
   fs.mkdirSync(path.dirname(target), { recursive: true })
   const sections = normalizeSections(input.sections)
   const rows = normalizeList(input.rows).filter((row): row is Record<string, unknown> => Boolean(row && typeof row === 'object' && !Array.isArray(row))).slice(0, 10000)
+  // 配图：仅 PDF / PPTX 支持内嵌；其它格式给出明确提示而不是静默丢弃。
+  const images: ImageAsset[] = input.images?.length ? loadDocumentImages(input.images, workspace, roots) : []
+  if (images.length && !['pdf', 'pptx'].includes(format)) throw new Error('插图目前仅支持导出为 PDF 或 PPTX，请改用这两种格式')
 
   if (format === 'md') {
     const markdown = [`# ${title}`, '', ...sections.flatMap((section) => [
@@ -187,40 +308,37 @@ export async function createDocument(input: DocumentInput, workspace: string, ro
     const sectionHeading = (text: string) => new Paragraph({
       heading: HeadingLevel.HEADING_1,
       keepNext: true,
-      spacing: { before: 300, after: 160, line: scaledLayout(510), lineRule: LineRuleType.EXACT },
-      children: [new TextRun({ text, font: 'SimHei', size: scaledWordFont(29), color: '000000' })],
+      spacing: { before: 300, after: 160, line: LINE_SPACING.heading, lineRule: LineRuleType.AUTO },
+      children: [new TextRun({ text, font: runFont('heading'), bold: true, size: scaledWordFont(29), color: '000000' })],
     })
     const children: Array<Paragraph | Table> = [
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        spacing: { after: 420, line: scaledLayout(600), lineRule: LineRuleType.EXACT },
-        children: [new TextRun({ text: title, font: 'SimSun', bold: true, size: scaledWordFont(40), color: '000000' })],
+        spacing: { after: 420, line: LINE_SPACING.compact, lineRule: LineRuleType.AUTO },
+        children: [new TextRun({ text: title, font: runFont('title'), bold: true, size: scaledWordFont(40), color: '000000' })],
       }),
+      ...(input.subtitle ? [new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 420, line: LINE_SPACING.compact, lineRule: LineRuleType.AUTO },
+        children: [new TextRun({ text: String(input.subtitle).slice(0, 200), font: runFont('body'), color: '64748B', size: scaledWordFont(24) })],
+      })] : []),
       ...sections.flatMap((section) => [
         ...(section.heading ? [sectionHeading(section.heading)] : []),
-        ...(section.content ? section.content.split('\n').map((line) => new Paragraph({ alignment: AlignmentType.JUSTIFIED, indent: { firstLine: scaledLayout(580) }, spacing: { after: 0, line: scaledLayout(510), lineRule: LineRuleType.EXACT }, children: [new TextRun({ text: line, font: 'FangSong', size: scaledWordFont(29), color: '000000' })] })) : []),
-        ...section.bullets.map((item) => new Paragraph({ bullet: { level: 0 }, spacing: { after: 0, line: scaledLayout(510), lineRule: LineRuleType.EXACT }, children: [new TextRun({ text: item, font: 'FangSong', size: scaledWordFont(29), color: '000000' })] })),
+        // Markdown 原生渲染：标题/列表/代码/表格/行内样式都转成 Word 真实样式。
+        ...(section.content ? markdownChildren(section.content, scaledWordFont) : []),
+        ...section.bullets.map((item) => new Paragraph({
+          bullet: { level: 0 },
+          spacing: { after: 0, line: LINE_SPACING.body, lineRule: LineRuleType.AUTO },
+          children: [new TextRun({ text: item, font: runFont('body'), size: scaledWordFont(29), color: '000000' })],
+        })),
       ]),
     ]
     const tableKeys = [...new Set(rows.flatMap((row) => Object.keys(row)))]
     if (tableKeys.length) {
-      const cell = (value: unknown, header = false) => new TableCell({
-        shading: { type: ShadingType.CLEAR, fill: header ? 'F2F2F2' : 'FFFFFF' },
-        margins: { top: 120, bottom: 120, left: 140, right: 140 },
-        verticalAlign: VerticalAlignTable.CENTER,
-        children: [new Paragraph({ spacing: { after: 0, line: scaledLayout(320) }, children: [new TextRun({ text: readableContent(value), font: header ? 'SimHei' : 'FangSong', bold: header, size: scaledWordFont(21), color: '000000' })] })],
-      })
-      children.push(sectionHeading('数据明细'), new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        layout: TableLayoutType.AUTOFIT,
-        rows: [
-          new TableRow({ tableHeader: true, cantSplit: true, children: tableKeys.map((key) => cell(key, true)) }),
-          ...rows.map((row) => new TableRow({ cantSplit: true, children: tableKeys.map((key) => cell(row[key])) })),
-        ],
-      }))
+      children.push(sectionHeading('数据明细'), buildTable(tableKeys, rows.map((row) => tableKeys.map((key) => row[key])), scaledWordFont))
     }
     fs.writeFileSync(target, await Packer.toBuffer(new Document({
-      styles: { default: { document: { run: { font: 'FangSong', size: scaledWordFont(29), color: '000000' }, paragraph: { spacing: { after: 0, line: scaledLayout(510), lineRule: LineRuleType.EXACT } } } } },
+      styles: { default: { document: { run: { font: runFont('body'), size: scaledWordFont(29), color: '000000' }, paragraph: { spacing: { after: 0, line: LINE_SPACING.body, lineRule: LineRuleType.AUTO } } } } },
       sections: [{ properties: { page: { margin: { top: 2100, right: 1470, bottom: 1980, left: 1580 } } }, children }],
     })))
   } else if (format === 'pptx') {
@@ -229,136 +347,11 @@ export async function createDocument(input: DocumentInput, workspace: string, ro
     pptx.author = 'AI Mate'
     pptx.subject = title
     pptx.title = title
-    pptx.theme = { headFontFace: 'Microsoft YaHei', bodyFontFace: 'Microsoft YaHei' }
-    const navy = '0F3D64'
-    const primary = '1F4E79'
-    const dark = '1F2937'
-    const muted = '64748B'
-    const surface = 'F4F7FB'
-    const accent = '7AA7C7'
-    const coverText = 'FFFFFF'
-    const units = (value: unknown) => [...String(value ?? '')].reduce((total, character) => total + (/[\u3000-\u9fff\uF900-\uFAFF]/.test(character) ? 2 : 1), 0)
-    const splitParagraphs = (value: string, maxUnits: number): string[] => {
-      const output: string[] = []
-      let current = ''
-      for (const source of value.split('\n')) {
-        for (const sentence of source.split(/(?<=[。！？；.!?])/)) {
-          if (!sentence.trim()) continue
-          if (current && units(`${current}${sentence}`) > maxUnits) {
-            output.push(current.trim())
-            current = sentence
-          } else {
-            current = `${current}${sentence}`
-          }
-        }
-      }
-      if (current) output.push(current.trim())
-      return output.length ? output : ['']
-    }
-    const chunkBullets = (items: string[], maxCount: number): string[][] => [...items].reduce((chunks, item, index) => {
-      if (index % maxCount === 0) chunks.push([])
-      chunks[chunks.length - 1].push(item)
-      return chunks
-    }, [] as string[][])
-    const cover = pptx.addSlide()
-    cover.background = { color: navy }
-    cover.addShape(pptx.ShapeType.ellipse, { x: 8.7, y: 0.45, w: 3.9, h: 3.9, fill: { color: '1F4E79', transparency: 18 }, line: { type: 'none' } })
-    cover.addShape(pptx.ShapeType.ellipse, { x: 10.25, y: 4.45, w: 2.8, h: 2.8, fill: { color: 'B8CFE6', transparency: 62 }, line: { type: 'none' } })
-    cover.addShape(pptx.ShapeType.rect, { x: 0.9, y: 2.25, w: 0.08, h: 2.35, fill: { color: accent }, line: { color: accent } })
-    cover.addText(title, { x: 1.25, y: 2.2, w: 9.8, h: 1.25, fontSize: scaledFont(34), bold: true, color: coverText, align: 'left', valign: 'middle', fit: 'shrink' })
-    cover.addShape(pptx.ShapeType.line, { x: 1.25, y: 3.8, w: 3.6, h: 0, line: { color: accent, width: 2.5 } })
-    cover.addText('结构化汇报 · 图文呈现', { x: 1.25, y: 4.05, w: 6, h: 0.4, fontSize: scaledFont(12), color: 'D8E1EA' })
-    const chartRows = rows.slice(0, 8)
-    const keys = [...new Set(chartRows.flatMap((row) => Object.keys(row)))]
-    const numericValue = (value: unknown): number | null => {
-      if (typeof value === 'number' && Number.isFinite(value)) return value
-      if (typeof value === 'string' && /^-?\d+(?:\.\d+)?%?$/.test(value.trim())) return Number(value.replace('%', ''))
-      return null
-    }
-    const labelKey = keys.find((key) => chartRows.some((row) => typeof row[key] === 'string' && numericValue(row[key]) === null)) || keys[0]
-    const valueKeys = keys.filter((key) => key !== labelKey && chartRows.filter((row) => numericValue(row[key]) !== null).length >= Math.min(2, chartRows.length)).slice(0, 3)
-    if (chartRows.length && labelKey && valueKeys.length) {
-      const labels = chartRows.map((row, index) => String(row[labelKey] || `项目 ${index + 1}`).slice(0, 30))
-      const series = valueKeys.map((key) => ({ name: key, labels, values: chartRows.map((row) => numericValue(row[key]) || 0) }))
-      const slide = pptx.addSlide()
-      slide.background = { color: 'FFFFFF' }
-      slide.addText('数据图表', { x: 0.65, y: 0.45, w: 8, h: 0.6, fontSize: scaledFont(24), bold: true, color: primary })
-      slide.addChart(pptx.ChartType.bar, series, { x: 0.65, y: 1.45, w: 7.6, h: 5.1, barDir: 'col', chartColors: [primary, '2F5597', '7AA7C7'], showLegend: series.length > 1, showValue: true, catAxisLabelFontSize: 10, valAxisLabelFontSize: 9, catAxisLabelColor: '64748B', valAxisLabelColor: '64748B' })
-      const primaryValues = series[0].values
-      const metrics = [{ label: valueKeys[0], value: String(primaryValues.reduce((sum, value) => sum + value, 0)) }, { label: '单项最高', value: String(Math.max(...primaryValues)) }, { label: '数据项目', value: String(labels.length) }]
-      metrics.forEach((metric, index) => {
-        const y = 1.65 + index * 1.55
-        slide.addShape(pptx.ShapeType.roundRect, { x: 8.7, y, w: 3.85, h: 1.25, fill: { color: index === 0 ? surface : 'FFFFFF' }, line: { color: 'D8E1EA' } })
-        slide.addText(metric.label, { x: 8.95, y: y + 0.18, w: 3.35, h: 0.25, fontSize: scaledFont(10), color: muted })
-        slide.addText(metric.value, { x: 8.95, y: y + 0.5, w: 3.35, h: 0.48, fontSize: scaledFont(22), bold: true, color: primary, fit: 'shrink' })
-      })
-    }
-    if (sections.length >= 2) {
-      const overview = pptx.addSlide()
-      overview.background = { color: 'FFFFFF' }
-      overview.addText('内容概览', { x: 0.65, y: 0.45, w: 8, h: 0.6, fontSize: scaledFont(24), bold: true, color: primary })
-      overview.addShape(pptx.ShapeType.line, { x: 0.65, y: 1.15, w: 12, h: 0, line: { color: 'D8E1EA', width: 1.5 } })
-      sections.slice(0, 6).forEach((section, index) => {
-        const col = index % 2
-        const row = Math.floor(index / 2)
-        const x = 0.75 + col * 6.1
-        const y = 1.5 + row * 1.55
-        overview.addShape(pptx.ShapeType.roundRect, { x, y, w: 5.4, h: 1.2, fill: { color: surface }, line: { color: 'D8E1EA' } })
-        overview.addShape(pptx.ShapeType.roundRect, { x: x + 0.2, y: y + 0.2, w: 0.78, h: 0.8, fill: { color: primary }, line: { color: primary } })
-        overview.addText(String(index + 1).padStart(2, '0'), { x: x + 0.2, y: y + 0.2, w: 0.78, h: 0.8, fontSize: scaledFont(12), bold: true, color: coverText, align: 'center', valign: 'middle' })
-        overview.addText(section.heading || `核心内容 ${index + 1}`, { x: x + 1.15, y: y + 0.22, w: 4.0, h: 0.76, fontSize: scaledFont(13), bold: true, color: dark, valign: 'middle', fit: 'shrink' })
-      })
-    }
-    let slideNumber = 1
-    for (const section of sections) {
-      const contentChunks = splitParagraphs(section.content || '', 430)
-      const bulletChunks = chunkBullets(section.bullets, 4)
-      const partCount = Math.max(contentChunks.length, bulletChunks.length)
-      for (let part = 0; part < partCount; part += 1) {
-        const contentText = part < contentChunks.length ? contentChunks[part] : ''
-        const bullets = part < bulletChunks.length ? bulletChunks[part] : []
-        const slide = pptx.addSlide()
-        slide.background = { color: 'FFFFFF' }
-        const heading = `${section.heading || title}${partCount > 1 ? `（${part + 1}/${partCount}）` : ''}`
-        slide.addText(heading, { x: 0.65, y: 0.45, w: 12, h: 0.6, fontSize: scaledFont(24), bold: true, color: primary })
-        slide.addShape(pptx.ShapeType.line, { x: 0.65, y: 1.15, w: 12, h: 0, line: { color: 'D8E1EA', width: 1.5 } })
-        const panelX = 8.15
-        const panelY = 1.55
-        const panelW = 4.3
-        const panelH = 4.85
-        slide.addShape(pptx.ShapeType.roundRect, { x: panelX, y: panelY, w: panelW, h: panelH, fill: { color: surface }, line: { color: 'D8E1EA' } })
-        slide.addText(bullets.length ? '重点摘要' : '内容结构', { x: panelX + 0.25, y: panelY + 0.18, w: panelW - 0.5, h: 0.35, fontSize: scaledFont(12), bold: true, color: primary })
-        if (bullets.length) {
-          bullets.slice(0, 4).forEach((item, index) => {
-            const y = panelY + 0.68 + index * 0.95
-            slide.addShape(pptx.ShapeType.roundRect, { x: panelX + 0.25, y, w: panelW - 0.5, h: 0.8, fill: { color: 'FFFFFF' }, line: { color: 'D8E1EA' } })
-            slide.addShape(pptx.ShapeType.ellipse, { x: panelX + 0.4, y: y + 0.22, w: 0.36, h: 0.36, fill: { color: index === 0 ? primary : accent }, line: { color: index === 0 ? primary : accent } })
-            slide.addText(String(index + 1), { x: panelX + 0.4, y: y + 0.22, w: 0.36, h: 0.36, fontSize: scaledFont(9), bold: true, color: coverText, align: 'center', valign: 'middle' })
-            slide.addText(item, { x: panelX + 0.95, y, w: panelW - 1.45, h: 0.8, fontSize: scaledFont(11), color: dark, valign: 'middle', fit: 'shrink' })
-          })
-        } else {
-          const weights = contentText ? splitParagraphs(contentText, 720).map((paragraph) => Math.max(1, units(paragraph))) : [1.2, 0.8, 1.6].map((value) => value * 10)
-          const maximum = Math.max(...weights)
-          weights.slice(0, 4).forEach((weight, index) => {
-            const height = Math.max(0.45, (weight / maximum) * 1.8)
-            slide.addShape(pptx.ShapeType.rect, { x: panelX + 0.8 + index * 0.85, y: panelY + 3.65 - height, w: 0.5, h: height, fill: { color: [primary, '2F5597', accent, 'B8CFE6'][index] }, line: { color: [primary, '2F5597', accent, 'B8CFE6'][index] } })
-          })
-          slide.addShape(pptx.ShapeType.line, { x: panelX + 0.65, y: panelY + 3.65, w: 3.2, h: 0, line: { color: muted, width: 1 } })
-        }
-        if (contentText) slide.addText(contentText, { x: 0.8, y: 1.55, w: 6.8, h: bullets.length ? 2.2 : 4.8, fontSize: scaledFont(16), color: dark, valign: 'top', breakLine: false, fit: 'shrink' })
-        if (bullets.length) slide.addText(bullets.map((item) => ({ text: item, options: { bullet: { indent: 14 }, breakLine: true } })), { x: 0.95, y: contentText ? 3.95 : 1.55, w: 6.6, h: contentText ? 2.5 : 4.8, fontSize: scaledFont(15), color: dark, paraSpaceAfter: 10, valign: 'top', fit: 'shrink' })
-        slide.addText(String(slideNumber).padStart(2, '0'), { x: 12.35, y: 7.0, w: 0.4, h: 0.25, fontSize: scaledFont(9), color: muted, align: 'right' })
-        slideNumber += 1
-      }
-    }
-    const closing = pptx.addSlide()
-    closing.background = { color: navy }
-    closing.addShape(pptx.ShapeType.ellipse, { x: 9.9, y: 4.35, w: 3.1, h: 3.1, fill: { color: '1F4E79', transparency: 22 }, line: { type: 'none' } })
-    closing.addText('谢谢观看', { x: 0, y: 3.15, w: 13.33, h: 0.8, fontSize: scaledFont(28), bold: true, color: coverText, align: 'center', valign: 'middle' })
-    closing.addText(title, { x: 0, y: 4.05, w: 13.33, h: 0.35, fontSize: scaledFont(11), color: 'D8E1EA', align: 'center' })
+    // 字号、配色、章节分隔页、数据表格页与配图页统一由 PPT 引擎按设计令牌生成。
+    buildPresentation(pptx, { title, subtitle: input.subtitle, sections, rows, images }, scale)
     await pptx.writeFile({ fileName: target })
   } else if (format === 'pdf') {
-    await createPdf({ title, sections, rows }, target, scale)
+    await createPdf({ title, subtitle: input.subtitle, sections, rows, images }, target, scale)
   } else {
     const workbook = new ExcelJS.Workbook()
     workbook.creator = 'AI Mate'

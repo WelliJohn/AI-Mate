@@ -36,6 +36,25 @@ function applyPlatformTag(): void {
 }
 applyPlatformTag()
 
+// ===== 推送通道来源校验（sandbox preload 只能 require('electron')，故内联在此）=====
+// 只允许订阅主进程白名单内的推送通道；事件通道与预期不一致时直接丢弃，
+// 保证渲染层不会接收来路不明的通道消息。纯逻辑与 src/main/services/ipc-origin.ts 保持一致。
+const PUSH_CHANNELS = ['permission:request', 'credential:event', 'agent:event', 'schedule:focus', 'app:update-state'] as const
+type PushChannel = (typeof PUSH_CHANNELS)[number]
+
+function subscribe<P>(channel: PushChannel, callback: (payload: P) => void): () => void {
+  if (!PUSH_CHANNELS.includes(channel)) throw new Error(`拒绝订阅未知推送通道：${String(channel)}`)
+  if (typeof callback !== 'function') throw new Error('推送通道回调必须是函数')
+  const listener = (event: Electron.IpcRendererEvent, payload: P) => {
+    // 来源校验：事件必须是对象且由本 preload 的 ipcRenderer 实例发出，拒绝伪造的推送事件。
+    if (!event || typeof event !== 'object') return
+    if (event.sender && event.sender !== ipcRenderer) return
+    callback(payload)
+  }
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}
+
 const api: DesktopAPI = {
   getBootstrap: () => ipcRenderer.invoke('app:bootstrap'),
   createSession: (mode) => ipcRenderer.invoke('session:create', mode),
@@ -47,11 +66,7 @@ const api: DesktopAPI = {
   selectFiles: (sessionId) => ipcRenderer.invoke('dialog:files', sessionId),
   cancelRun: (sessionId) => ipcRenderer.invoke('agent:cancel', sessionId),
   respondPermission: (id, decision) => ipcRenderer.invoke('permission:respond', id, decision),
-  onPermissionRequest: (callback) => {
-    const listener = (_event: Electron.IpcRendererEvent, payload: PermissionPromptRequest) => callback(payload)
-    ipcRenderer.on('permission:request', listener)
-    return () => ipcRenderer.removeListener('permission:request', listener)
-  },
+  onPermissionRequest: (callback) => subscribe<PermissionPromptRequest>('permission:request', callback),
   saveSettings: (settings: AppSettings, emailPassword?: string) => ipcRenderer.invoke('settings:save', settings, emailPassword),
   testCurrentModel: () => ipcRenderer.invoke('model:test-current'),
   chooseDirectory: () => ipcRenderer.invoke('dialog:directory'),
@@ -83,21 +98,9 @@ const api: DesktopAPI = {
   testMcpDraft: (draft) => ipcRenderer.invoke('mcp:test-draft', draft),
   setCredentialExpiry: (reference, expiresAt) => ipcRenderer.invoke('credentials:set-expiry', reference, expiresAt),
   exportAudit: () => ipcRenderer.invoke('audit:export'),
-  onRunEvent: (callback: (event: RunEvent) => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, payload: RunEvent) => callback(payload)
-    ipcRenderer.on('agent:event', listener)
-    return () => ipcRenderer.removeListener('agent:event', listener)
-  },
-  onCredentialEvent: (callback) => {
-    const listener = (_event: Electron.IpcRendererEvent, states: CredentialState[]) => callback(states)
-    ipcRenderer.on('credential:event', listener)
-    return () => ipcRenderer.removeListener('credential:event', listener)
-  },
-  onScheduleFocus: (callback) => {
-    const listener = () => callback()
-    ipcRenderer.on('schedule:focus', listener)
-    return () => ipcRenderer.removeListener('schedule:focus', listener)
-  },
+  onRunEvent: (callback: (event: RunEvent) => void) => subscribe<RunEvent>('agent:event', callback),
+  onCredentialEvent: (callback) => subscribe<CredentialState[]>('credential:event', callback),
+  onScheduleFocus: (callback) => subscribe<void>('schedule:focus', callback),
 
   // ===== 模型服务 Provider 注册表 =====
   providerTemplates: (): Promise<ProviderTemplate[]> => ipcRenderer.invoke('providers:templates'),
@@ -116,11 +119,7 @@ const api: DesktopAPI = {
   checkForUpdates: (): Promise<UpdateState> => ipcRenderer.invoke('app:check-update'),
   downloadUpdate: (): Promise<UpdateState> => ipcRenderer.invoke('app:download-update'),
   quitAndInstall: (): Promise<void> => ipcRenderer.invoke('app:quit-and-install'),
-  onUpdateState: (callback: (state: UpdateState) => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, state: UpdateState): void => callback(state)
-    ipcRenderer.on('app:update-state', listener)
-    return () => ipcRenderer.removeListener('app:update-state', listener)
-  },
+  onUpdateState: (callback: (state: UpdateState) => void) => subscribe<UpdateState>('app:update-state', callback),
 }
 
 contextBridge.exposeInMainWorld('desktop', api)

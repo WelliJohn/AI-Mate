@@ -89,6 +89,20 @@ const documentSchema = {
       },
     },
     rows: { type: 'array', description: '仅提供支撑答案所必需的数据，不要倾倒无关原始数据', items: { type: 'object', additionalProperties: true } },
+    images: {
+      type: 'array',
+      description: '可选配图（PDF / PPTX 生效）：最多 8 张，只放与答案直接相关的图示；每项为 {path,data,caption} 对象，path 为工作区内的 PNG/JPEG 路径，data 为图片 data URL（二选一），caption 为图注',
+      maxItems: 8,
+      items: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: '工作区内的 PNG/JPEG 图片路径' },
+          data: { type: 'string', description: '图片 data URL（data:image/png;base64,...）；与 path 二选一' },
+          caption: { type: 'string', description: '图注文字，简要说明图片展示的内容' },
+        },
+        additionalProperties: false,
+      },
+    },
   },
   required: ['title', 'filename', 'format'],
 }

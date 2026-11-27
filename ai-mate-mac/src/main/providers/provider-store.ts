@@ -196,6 +196,7 @@ export class ProviderStore {
   putEncryptedSecret(vaultKey: string, encrypted: string): void {
     if (!vaultKey.startsWith('provider:')) throw new Error('非法的密钥条目名')
     vault.set(vaultKey, encrypted)
+    vaultGeneration += 1
   }
 
   /** 切换某个 provider 下的当前模型。 */
@@ -211,6 +212,13 @@ export class ProviderStore {
   }
 
   // ----- 密钥箱 -----
+
+  /**
+   * 明文 Key 缓存：每次请求都去系统钥匙串解密（safeStorage）开销明显，
+   * 且明文只在主进程内驻留、不经过渲染层。密钥箱写操作会推进 vaultGeneration，
+   * 缓存带版本号，任何增删改都会自动失效。
+   */
+  private secretCache = new Map<string, { generation: number; value?: string }>()
 
   private hasVaultSecret(id: string): boolean {
     if (!isEncryptionAvailable()) return false
@@ -229,17 +237,22 @@ export class ProviderStore {
       throw new Error('该云端模型服务必须配置 API Key')
     }
     vault.set(this.vaultKey(id), encryptSecret(key))
+    vaultGeneration += 1
   }
 
   private deleteVaultSecret(id: string): void {
     vault.delete(this.vaultKey(id))
+    vaultGeneration += 1
   }
 
   /** 取出明文 Key 供主进程构造 ModelClient；不经过渲染层。 */
   resolveApiKey(id: string): string | undefined {
+    const cached = this.secretCache.get(id)
+    if (cached && cached.generation === vaultGeneration) return cached.value
     const encrypted = vault.get(this.vaultKey(id))
-    if (!encrypted) return undefined
-    return decryptSecret(encrypted, '模型 API Key') || undefined
+    const value = encrypted ? decryptSecret(encrypted, '模型 API Key') || undefined : undefined
+    this.secretCache.set(id, { generation: vaultGeneration, value })
+    return value
   }
 
   /**
@@ -301,7 +314,19 @@ let vault: SecretVault = {
   delete: () => undefined,
 }
 
+/**
+ * 密钥箱代数：任何写操作（新增 / 更新 / 删除 / 重新初始化）都会自增，
+ * ProviderStore 的明文 Key 缓存按代数失效，保证改密立即生效。
+ */
+let vaultGeneration = 0
+
+/** 当前密钥箱代数（测试与诊断用）。 */
+export function providerVaultGeneration(): number {
+  return vaultGeneration
+}
+
 export function initProviderVault(root: string): SecretVault {
   vault = createVault(root)
+  vaultGeneration += 1
   return vault
 }

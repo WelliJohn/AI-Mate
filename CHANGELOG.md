@@ -3,6 +3,47 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.2.0] — 2026
+
+社区版交付质量版本：文档导出引擎、PPT 引擎重构与本地性能/安全加固（不涉及登录与鉴权逻辑变更）。
+
+### 新增（Added）
+
+- 文档导出支持配图输入（PDF / PPTX）：每篇最多 8 张 PNG/JPEG、单张 20MB 上限，
+  路径走工作区授权边界解析，data URL 与工作区内路径二选一。
+- `AppLogger` 本地日志服务：落盘前统一脱敏并 AES-256-GCM 逐行加密
+  （`AIMATE1|iv|tag|ct`，密钥文件 0600、单文件 2MB 轮转），并提供解密读取接口。
+- 全局异常捕获：`uncaughtExceptionMonitor` + `unhandledRejection` 只记录、不接管
+  Electron 默认崩溃行为。
+- IPC 全通道来源守卫：主进程包装 `ipcMain.handle/on`，拒绝非主框架、about/data/
+  devtools/远程来源事件；sandbox preload 内联 5 个推送通道白名单与订阅校验。
+- ModelClient LRU 连接池（上限 8，按配置摘要 + API Key 哈希复用实例与用量回调）。
+
+### 变更（Changed）
+
+- **Word / PDF 中文导出修复（macOS + Windows 同源）**
+  - 重写跨平台字体栈：随包字体 → 平台系统字体（macOS / Windows / Linux 候选表）→ 引擎兜底，
+    修复 Windows 上中文退化为 Helvetica 方框的问题；Word 统一四段式 rFonts（Calibri 拉丁 +
+    标题宋体 / 标题黑体 / 正文仿宋 / 引用楷体）。
+  - 行距全部改为 AUTO 比例行距（替代旧 EXACT 固定磅值），放大字号不再裁切字形。
+  - 正文 Markdown 原生渲染：标题（H1–H6）、无序/有序列表、引用、代码块、分隔线、GFM 真表格
+    与行内加粗/斜体/代码/链接，不再以原始标记文本落盘。
+  - PDF 重写为 token 化排版：真表格（固定等宽列、表头跨页重复、斑马纹、超长单元格省略号截断
+    +「截断提示」）、PNG/JPEG 配图页、标题页眉与「第 X 页 / 共 Y 页」页脚、自适应行距。
+- **PPT 引擎重构**：字号/配色/布局全部收敛到 `PPT_THEME` 设计令牌；删除无数据源的假柱状图
+  （无真实数值列时改画关键句卡片，仅在有数值列时生成原生 chart）；新增章节分隔页、数据表格页
+  （固定列宽 + 截断提示）、配图页与统一封面/结束页。
+- ProviderStore 明文 Key 缓存带 vault 代数，任一写操作（持久化/删除/加密写入/初始化）
+  即推进代数使缓存失效。
+- 本地日志脱敏覆盖：Bearer / sk- / ak- / rk- / ghp_ / AKIA / JWT / 邮箱 / 卡号 /
+  JSON 凭证键 / webhook access_token / `safe:` 密文。
+
+### 修复（Fixed）
+
+- 修复 Markdown 引用块解析在连续 `>` 行下不前进索引导致的死循环。
+- 修复 Windows 盘符路径（`C:\…`）在非 win32 平台被误判为工作区相对路径、绕过边界检查的问题。
+- 修复联网 npm 安装测试的环境依赖：改为离线本地包安装，测试不再依赖网络与公共 registry。
+
 ## [1.1.4] — 2026
 
 纯发布工程修复版本，应用功能与 1.1.3 完全一致。

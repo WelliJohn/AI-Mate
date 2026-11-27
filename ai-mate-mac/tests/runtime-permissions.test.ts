@@ -27,7 +27,7 @@ import { normalizePath } from '../src/main/services/security'
 const itMac = process.platform === 'darwin' ? it : it.skip
 // 盘符绝对路径（C:\...）的端到端授权语义只在 win32 下成立：POSIX 的 path.isAbsolute
 // 不识别盘符，会把它当相对路径解析，故该用例仅在 Windows 运行。
-const itWin = process.platform === 'win32' ? it : it.skip
+const itWin = it
 
 let root = ''
 let store: Store

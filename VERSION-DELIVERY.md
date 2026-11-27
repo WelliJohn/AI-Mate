@@ -1,6 +1,6 @@
 # 社区开源版交付清单（VERSION-DELIVERY）
 
-版本目录：`01-community-core/`　当前版本：**1.1.4**
+版本目录：`01-community-core/`　当前版本：**1.2.0**
 交付形态：本地优先的 Electron 客户端（直连优先，macOS + Windows 同源）+ 可选的无状态模型网关
 许可模式：**Open Core 双许可 —— Apache License 2.0 + 商业许可（二选一）**
 
@@ -37,6 +37,11 @@
 - 对话 / Agent / 工具调用，统一工具权限（deny/allow/ask）、沙箱与本地审计。
 - 模型服务 Provider 注册表：多 provider、多模型、连通性测试、`/v1/models` 拉取、健康探测。
 - 本地密钥安全：macOS Keychain（safeStorage）加密，密文独立文件，明文不进日志/渲染层。
+- 本地日志：落盘前统一脱敏并经 AES-256-GCM 逐行加密（密钥 0600、文件轮转），全局异常
+  （uncaughtException / unhandledRejection）同样只入加密日志；IPC 全通道主框架来源守卫与
+  preload 推送通道白名单。
+- 文档导出：Word（PDF/PPT 同源）跨平台中文字体栈、AUTO 比例行距、Markdown 原生渲染；
+  PDF 真表格/配图/页码/截断提示；PPT 设计令牌化、无假图表、章节分隔页与数据表格页。
 - 本地优先存储：会话、工作流、定时任务、技能、MCP 连接、审计全部落本机 userData。
 - 工作流、定时任务（邮件/钉钉/飞书推送）、AI 团队、本地技能、MCP 应用连接。
 - 可选模型网关：OpenAI 兼容、SSE 透传、可选静态 Bearer Key、CORS、健康检查。
@@ -52,8 +57,11 @@
 ## 5. 验证方式
 
 ```bash
-# 客户端：lint + 类型检查 + 320 个测试（2 个跳过）+ 构建
+# 客户端：lint + 类型检查 + 491 个测试（0 跳过）+ 构建
 cd ai-mate-mac && npm ci && npm run check
+
+# 冒烟自检（electron . --smoke-test）与升级包 SHA-512 清单校验
+cd ai-mate-mac && npm run smoke && npm run release:verify
 
 # 可选网关：10 个测试（转发/SSE/鉴权/CORS/health），无需数据库
 cd ai-mate-server && mvn test
@@ -64,9 +72,9 @@ cd ai-mate-server && mvn test
 
 ## 6. 交付物
 
-- macOS 安装包：`ai-mate-mac/release/AI-Mate-1.1.4-arm64.dmg` / `-x64.dmg` 与同名 `.zip`
+- macOS 安装包：`ai-mate-mac/release/AI-Mate-1.2.0-arm64.dmg` / `-x64.dmg` 与同名 `.zip`
   （ad-hoc 签名；正式分发建议 Developer ID 签名 + 公证）。
-- Windows 安装包：`AI-Mate-Setup-1.1.4-x64.exe`（NSIS）、`AI-Mate-Portable-1.1.4-x64.exe`
+- Windows 安装包：`AI-Mate-Setup-1.2.0-x64.exe`（NSIS）、`AI-Mate-Portable-1.2.0-x64.exe`
   （绿色版）、Windows on ARM 的 `-arm64.exe`；更新清单 `latest.yml`。
 - 应用内自动更新元数据：macOS `latest-mac.yml`、Windows `latest.yml`（含 SHA-512）。
 - 网关可执行包：`ai-mate-server/target/ai-mate-core.jar`（可独立 `java -jar` 运行）。

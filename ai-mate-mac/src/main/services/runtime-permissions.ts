@@ -106,6 +106,9 @@ function commandPathInputs(call: ModelToolCall): string[] {
 
 function resolveCommandPath(input: string, workspace: string, cwd: string): string {
   let expanded = input
+  // Windows 盘符路径（C:\... / C:/...）在非 Windows 宿主上 path.isAbsolute 判为 false，
+  // 会被当成工作区内相对路径而漏掉边界检查；这里一律按外部绝对路径处理。
+  if (/^[A-Za-z]:[\\/]/.test(input)) return process.platform === 'win32' ? path.resolve(input) : input
   // Windows 反斜杠路径统一交给 path 处理；~ 展开在各平台都基于 os.homedir()。
   if (input === '~') expanded = os.homedir()
   else if (input.startsWith('~/') || input.startsWith('~\\')) expanded = path.join(os.homedir(), input.slice(2))

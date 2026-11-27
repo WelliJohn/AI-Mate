@@ -254,6 +254,20 @@ interface ModelClientHooks {
 export class ModelClient {
   constructor(private settings: ProviderSettings, private apiKey?: string, private hooks: ModelClientHooks = {}) {}
 
+  /**
+   * 复用实例时切换本次调用的用量回调：模型连接池按配置复用同一个客户端（减少建连与钥匙串解密），
+   * 但每次调用的 onUsage 归属不同会话，因此在复用前重新绑定。
+   */
+  setUsageHandler(handler?: ModelUsageHandler): this {
+    this.hooks.onUsage = handler
+    return this
+  }
+
+  /** 当前客户端绑定的服务配置（连接池用于判断配置是否漂移）。 */
+  currentSettings(): ProviderSettings {
+    return this.settings
+  }
+
   async complete(messages: ModelMessage[], tools: ModelTool[] = [], signal?: AbortSignal, json = false, timeoutMs = 120000, onStream?: (event: ModelStreamEvent) => void, executionMode: ExecutionMode = DEFAULT_EXECUTION_MODE): Promise<CompletionResult> {
     // 记录是否已向下游推送过实质内容：流式中途断连且已有输出时不重试，避免界面出现重复片段。
     let emitted = false

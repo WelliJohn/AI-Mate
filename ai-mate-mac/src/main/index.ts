@@ -9,10 +9,9 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { app, BrowserWindow, Menu, screen, shell } from 'electron'
+import { app, BrowserWindow, Menu, screen, shell, ipcMain } from 'electron'
 import type { RunEvent } from '../shared/types'
 import { Store } from './services/store'
-import { ModelClient } from './agent/model'
 import type { ModelUsageHandler } from './agent/model'
 import { McpManager } from './services/mcp'
 import { AgentOrchestrator } from './agent/orchestrator'
@@ -30,9 +29,13 @@ import { ProviderStore, initProviderVault } from './providers/provider-store'
 import { registerProviderIpc } from './providers/provider-ipc'
 import { migrateLegacyProviders } from './providers/migration'
 import { registerUpdater, silentlyCheckForUpdates } from './updater'
+import { createAppLogger, installGlobalErrorCapture, type AppLogger } from './services/app-logger'
+import { installIpcGuard } from './services/ipc-guard'
+import { createModelClientPool } from './agent/model-pool'
 
 let mainWindow: BrowserWindow | null = null
 let mcp: McpManager | undefined
+let appLogger: AppLogger | undefined
 
 // macOS 应用菜单（关于 / 退出 …）由系统按应用名生成；显式固定产品名，dev 与打包版一致。
 // 数据目录固定为 AI Mate，跨升级保留本地工作区与配置。
@@ -140,6 +143,11 @@ if (!process.argv.some((argument) => argument.startsWith('--user-data-dir'))) {
 
 app.whenReady().then(async () => {
   const userData = app.getPath('userData')
+  // 本地日志：脱敏 + AES-256-GCM 加密落盘；全局异常（uncaught / unhandledRejection）也进同一份日志。
+  appLogger = createAppLogger({ dir: path.join(userData, 'logs') })
+  installGlobalErrorCapture(appLogger, { label: 'main' })
+  // IPC 来源守卫必须先于任何通道注册，覆盖全部 handle/on 通道。
+  installIpcGuard(ipcMain, { allowedUrlPrefixes: process.env.VITE_DEV_SERVER_URL ? [process.env.VITE_DEV_SERVER_URL] : [] })
   const store = new Store(userData)
   const credentials = new CredentialManager(store, (states) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('credential:event', states)
@@ -151,6 +159,7 @@ app.whenReady().then(async () => {
     migrateLegacyProviders(userData, providers, decryptSecret)
   } catch (error) {
     console.error('[providers] 旧配置迁移失败（已忽略）:', error)
+    appLogger?.warn('[providers] 旧配置迁移失败（已忽略）', error)
   }
   // 把激活 provider 同步为既有 Agent 管线消费的 provider 镜像。
   const syncActiveProviderToSettings = () => {
@@ -165,17 +174,18 @@ app.whenReady().then(async () => {
   const emit = (event: RunEvent) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('agent:event', event)
   }
-  const modelFactory = (onUsage?: ModelUsageHandler) => {
-    const resolved = providers.resolveActiveSettings()
-    if (!resolved) throw new Error('尚未配置模型服务，请先在「设置 → 模型服务」中添加一个模型服务')
-    // 每次取最新激活镜像，保证用户在设置中切换后立即生效。
-    store.syncActiveProvider(resolved.settings)
-    return new ModelClient(resolved.settings, resolved.apiKey, {
-      onAuthFailure: (message) => credentials.markAuthError({ kind: 'model', name: resolved.settings.name }, message),
-      onSuccess: () => credentials.markValid({ kind: 'model', name: resolved.settings.name }),
-      onUsage,
-    })
-  }
+  // ModelClient 连接池：同配置复用实例，避免每次补全都重新建连并解密钥匙串。
+  const modelPool = createModelClientPool({
+    resolve: () => {
+      const resolved = providers.resolveActiveSettings()
+      // 每次取最新激活镜像，保证用户在设置中切换后立即生效。
+      if (resolved) store.syncActiveProvider(resolved.settings)
+      return resolved
+    },
+    onAuthFailure: (settings, message) => credentials.markAuthError({ kind: 'model', name: settings.name }, message),
+    onSuccess: (settings) => credentials.markValid({ kind: 'model', name: settings.name }),
+  })
+  const modelFactory = (onUsage?: ModelUsageHandler) => modelPool.acquire(onUsage)
   const permissionDialogs = new PermissionDialogManager(() => mainWindow)
   const orchestrator = new AgentOrchestrator(store, mcp, modelFactory, emit, (request) => permissionDialogs.prompt(request))
   const scheduleNotifications = new ScheduleNotificationService(() => mainWindow)
@@ -242,6 +252,7 @@ app.whenReady().then(async () => {
   app.on('before-quit', () => { scheduler.stop(); credentials.stop(); permissionDialogs.closeAll(); store.flush() })
 }).catch((error) => {
   console.error(error)
+  appLogger?.error('[startup] 应用启动失败', error)
   app.exit(1)
 })
 
