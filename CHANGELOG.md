@@ -3,6 +3,21 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 技能中心：外部开源技能跳转入口
+
+- 新增「外部开源技能」区（仅在 技能中心 → 自定义 标签展示），收录经合规核实的官方目录：
+  Anthropic 官方技能仓库（github.com/anthropics/skills）、Agent Skills 开放标准站
+  （agentskills.io）及其标准仓库（github.com/agentskills/agentskills，Apache-2.0）。
+- 合规边界：应用仅提供 https 跳转入口（系统浏览器打开，主进程白名单校验），不托管、
+  不镜像、不分发任何第三方技能；每张卡片标注维护方与许可证（Apache-2.0 / source-available
+  以源仓库 LICENSE 为准），底部附版权与安全声明，提示用户仅从官方渠道获取并自行核对许可证。
+- 下载引导：同区提供「导入文件 / 导入文件夹」按钮，用户从外部下载 SKILL.md 或技能文件夹后
+  可直接走既有本地导入流程，技能完全在本机解析，不上传服务器（不恢复已移除的云市场）。
+- 新增 `tests/external-skill-sources.test.ts`（4 例）：校验来源 id 唯一、https 白名单域、
+  版权方/许可证字段完整与 Anthropic source-available 的如实标注。
+
 ## [1.3.0] — 2026
 
 ### Windows 平台功能对齐 macOS（同源客户端）

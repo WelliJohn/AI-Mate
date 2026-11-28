@@ -18,3 +18,29 @@
    容器纵向铺满 .app-main，页头固定可见，.file-layout 占满剩余高度，
    列表在 .file-table-body 内部独立滚动，底部计数栏不再被裁切。 */
 .page-container.files-page{display:flex;flex-direction:column;overflow:hidden}.page-container.files-page>.page-header{flex:0 0 auto}.files-page .file-layout{margin:0 auto}.files-page .file-browser,.files-page .file-preview{min-height:0}.files-page .file-table-body{min-height:0;overflow-y:auto}
+
+/* ===== 外部开源技能跳转区（仅外链入口，不托管第三方内容） ===== */
+.external-skillhub{max-width:1240px;margin:34px auto 0;padding:22px 24px 24px;border:1px solid #e7e2f3;border-radius:15px;background:linear-gradient(160deg,#faf8ff,#f6f8ff)}
+.external-skillhub-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.external-skillhub-head h2{display:flex;align-items:center;gap:9px;margin:0 0 7px;color:#4a3f63;font-size:16px;letter-spacing:-.3px}
+.external-skillhub-head h2 svg{color:#725ed1}
+.external-skillhub-head p{max-width:720px;margin:0;color:#948ca3;font-size:10px;line-height:1.8}
+.external-skillhub-actions{display:flex;gap:8px;flex-shrink:0}
+.external-skillhub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-top:18px}
+.external-skillhub-card{display:flex;flex-direction:column;padding:18px;border:1px solid #e6e3ed;border-radius:13px;background:#fff;transition:.18s}
+.external-skillhub-card:hover{border-color:#cec5ed;box-shadow:0 8px 24px #ebe8f2;transform:translateY(-2px)}
+.external-skillhub-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.external-skillhub-title h3{margin:0;color:#454054;font-size:13px}
+.external-skillhub-badge{padding:2px 8px;border-radius:20px;color:#7b68cd;background:#f1edfb;font-size:8px;font-weight:600;white-space:nowrap}
+.external-skillhub-publisher{margin:7px 0 0;color:#9a93a6;font-size:9px}
+.external-skillhub-desc{display:-webkit-box;margin:12px 0 0;min-height:64px;color:#9691a2;font-size:10px;line-height:1.75;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.external-skillhub-license{display:flex;align-items:flex-start;gap:6px;margin:13px 0;padding:9px 10px;border-radius:8px;background:#f8f7fa;color:#8a8296;font-size:8px;line-height:1.6}
+.external-skillhub-license svg{flex-shrink:0;margin-top:1px;color:#b0a5d7}
+.external-skillhub-card footer{margin-top:auto;padding-top:12px;border-top:1px solid #efedf3;display:flex}
+.external-skillhub-card footer button{width:100%;justify-content:center}
+.external-skillhub-legal{display:flex;align-items:flex-start;gap:11px;margin-top:18px;padding:14px 16px;border:1px solid #ece8f6;border-radius:11px;background:#fff}
+.external-skillhub-legal svg{flex-shrink:0;margin-top:2px;color:#725ed1}
+.external-skillhub-legal strong{display:block;color:#696075;font-size:10px}
+.external-skillhub-legal p{margin:5px 0 0;color:#9a93a6;font-size:9px;line-height:1.8}
+@media(max-width:1100px){.external-skillhub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.external-skillhub-grid{grid-template-columns:1fr}.external-skillhub-actions{width:100%}.external-skillhub-actions button{flex:1}}
