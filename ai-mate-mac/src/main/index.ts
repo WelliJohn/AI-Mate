@@ -40,9 +40,12 @@ let appLogger: AppLogger | undefined
 // macOS 应用菜单（关于 / 退出 …）由系统按应用名生成；显式固定产品名，dev 与打包版一致。
 // 数据目录固定为 AI Mate，跨升级保留本地工作区与配置。
 app.setName('AI Mate')
+// Windows 通知与任务栏归组依赖 AppUserModelID；与 electron-builder 的 appId 对齐，
+// 不设置时通知会落到默认 AUMID，点击归组与「固定到任务栏」标识不可靠。
+if (process.platform === 'win32') app.setAppUserModelId('com.aimate.app')
+const isMac = process.platform === 'darwin'
 
 function createWindow(): void {
-  const isMac = process.platform === 'darwin'
   // 根据屏幕可用区域自适应初始尺寸，并兼容 13" 小屏与 Windows 平台。
   const primary = screen.getPrimaryDisplay().workAreaSize
   // 截图模式允许通过环境变量指定精确尺寸，用于响应式验证。
@@ -239,13 +242,38 @@ app.whenReady().then(async () => {
   credentials.start()
   createWindow()
   silentlyCheckForUpdates()
-  const template: Electron.MenuItemConstructorOptions[] = [
-    { role: 'appMenu' },
-    { role: 'editMenu' },
-    { role: 'viewMenu' },
-    { role: 'windowMenu' },
-  ]
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+  // macOS 由系统生成应用菜单；Windows/Linux 显式补齐 文件/编辑/视图/窗口/帮助 菜单，
+  // 并注册与渲染层 ⌘/Ctrl 快捷键一致的加速器，保证 Ctrl+N、Ctrl+, 等有菜单兜底。
+  if (isMac) {
+    const macTemplate: Electron.MenuItemConstructorOptions[] = [
+      { role: 'appMenu' },
+      { role: 'editMenu' },
+      { role: 'viewMenu' },
+      { role: 'windowMenu' },
+    ]
+    Menu.setApplicationMenu(Menu.buildFromTemplate(macTemplate))
+  } else {
+    const winTemplate: Electron.MenuItemConstructorOptions[] = [
+      {
+        label: '文件',
+        submenu: [
+          { label: '新建任务', accelerator: 'Ctrl+N', click: () => mainWindow?.webContents.send('menu:new-task') },
+          { type: 'separator' },
+          { role: 'quit', label: '退出' },
+        ],
+      },
+      { role: 'editMenu', label: '编辑' },
+      { role: 'viewMenu', label: '视图' },
+      { role: 'windowMenu', label: '窗口' },
+      {
+        label: '帮助',
+        submenu: [
+          { label: '关于 AI Mate', click: () => mainWindow?.webContents.send('menu:about') },
+        ],
+      },
+    ]
+    Menu.setApplicationMenu(Menu.buildFromTemplate(winTemplate))
+  }
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

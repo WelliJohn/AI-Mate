@@ -53,7 +53,9 @@ try {
     assert(stat.isFile(), `${name} 不是普通文件`)
     assert(stat.size === entry.size, `${name} 大小不一致：清单 ${entry.size}，实际 ${stat.size}`)
     assert(await sha512(file) === entry.sha512, `${name} SHA-512 校验失败`)
+    // mac 差分更新依赖 zip/dmg 的 blockmap；Windows NSIS 安装包同样产出 .exe.blockmap。
     if (requireBlockmaps && /\.(zip|dmg)$/i.test(name)) await fs.access(`${file}.blockmap`)
+    if (requireBlockmaps && /^AI-Mate-Setup-.*\.exe$/i.test(name)) await fs.access(`${file}.blockmap`)
     verified.push({ name, size: stat.size })
   }
   const primaryName = artifactName(manifest.path)

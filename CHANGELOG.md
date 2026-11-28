@@ -3,6 +3,54 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.3.0] — 2026
+
+### Windows 平台功能对齐 macOS（同源客户端）
+
+#### 新增（Added）
+
+- 渲染层平台工具 `src/shared/platform.ts`：bootstrap 下发 `platform` 与 `hasCommandSandbox`，
+  统一提供平台判断、修饰键（⌘/Ctrl）、密钥箱名称（钥匙串/DPAPI/密钥环）、文件管理器名称等，
+  文案与快捷键不再硬编码 macOS。
+- Windows Python 全链路解析：平台适配器新增 `findSystemPython()`，递归探测
+  `%LOCALAPPDATA%\Programs\Python\Python3xx`、`Program Files\Python3xx` 标准安装位，
+  支持 `py.exe` 启动器（自动补 `-3`）与受信 PATH 回退（WindowsApps/Scoop/Chocolatey），
+  修复「勾选 Add to PATH 仍找不到 Python」的死链路。
+- Windows 超长 PowerShell 命令分块：`shell_exec` 超过 256KB 自动写入临时 `.ps1` 并以
+  `-File` 执行，对齐 mac 的 8MB 上限与 64KB 分块机制，规避 CreateProcess 32K 命令行限制。
+- Windows 模型工具契约平台化：`platformLocalTools()` 在 win32 下把 `shell_exec` 的描述与
+  shell 枚举切换为 PowerShell，模型不再按 POSIX 语法生成必然失败的脚本。
+- Windows HEIC/HEIF/WEBP 图片转码兜底：jimp 不支持的格式经系统 WIC
+  （`System.Windows.Media.Imaging`）离线解码为 PNG 再统一缩放，iPhone 照片与网页截图
+  在 Windows 上的视觉识别链路打通。
+- Windows 遗留 `.doc/.docm/.dot/.dotx` 文档：安装 Word 时经 `Word.Application` COM
+  自动提取文本（对齐 mac textutil），未安装时保留「另存 docx」指引。
+- Windows 应用身份与菜单：启动时 `app.setAppUserModelId('com.aimate.app')` 修复通知归组；
+  非 mac 平台补齐 文件/编辑/视图/窗口/帮助 菜单，注册 Ctrl+N 等加速器与「关于」入口。
+- MCP stdio 服务注入平台受信 PATH，Windows GUI 进程下默认 `npx` 类服务不再因 PATH 缺失连接失败。
+
+#### 变更（Changed）
+
+- 快捷键从 `metaKey` 单平台改为平台主修饰键（mac: ⌘，Windows/Linux: Ctrl），侧边栏
+  快捷键提示与 tooltip 同步显示 `⌘ N` / `Ctrl N`。
+- 全量清理渲染层硬编码 macOS 文案：「macOS 钥匙串」改为按平台显示 DPAPI/密钥环，
+  「你的全能 AI 办公伙伴 · macOS」「在 Finder 中显示」「使用 macOS 默认应用打开」
+  全部平台化；safe-vault 解密失败提示不再对 Windows 用户提「钥匙串」。
+- 安全设置页按 `hasCommandSandbox` 如实说明：macOS 显示 Seatbelt 沙箱约束，
+  Windows/Linux 显示「无内核级沙箱，由白名单 + 高风险拦截 + 工作区写入边界约束」，
+  删除对 Windows 用户的虚假沙箱承诺；同步修正平台层文档中不存在的「Job Object」描述。
+- Windows OCR 脚本从 `GetFileFromApplicationUriAsync(file:// URI)` 改为
+  `GetFileFromPathAsync`，兼容普通盘符与 UNC 路径；OCR 引擎缺失时给出语言包安装与
+  视觉模型兜底指引。
+- `verify-release --require-blockmaps` 新增 NSIS `.exe.blockmap` 校验，Windows 发布前
+  完整性门禁与 mac 对齐；Windows CI 门禁补齐 `npm run build`（此前只跑 lint/typecheck/test）。
+
+#### 测试（Tests）
+
+- 新增 `platform-renderer.test.ts`（4 例）与 Windows 平台守卫用例（PowerShell 工具契约、
+  `.ps1` 分块、WIC/Word COM 脚本生成、OCR 路径 API、共 8 例），Windows CI 从 0 真机覆盖
+  提升为按平台守卫执行；全量 502 例（500 通过 + 2 个非 Windows 平台守卫跳过）。
+
 ## [1.2.0] — 2026
 
 社区版交付质量版本：文档导出引擎、PPT 引擎重构与本地性能/安全加固（不涉及登录与鉴权逻辑变更）。

@@ -8,11 +8,13 @@
  */
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import path from 'node:path'
 import { getDefaultEnvironment, StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import type { ModelTool } from '../agent/model'
 import type { McpServerConfig, McpServerDraft } from '../../shared/types'
 import { decryptSecret } from './safe-vault'
+import { getPlatformAdapter } from '../platform'
 
 interface Connection {
   client: Client
@@ -41,7 +43,13 @@ export class McpManager {
     const client = new Client({ name: 'ai-mate', version: '1.0.0' }, { capabilities: {} })
     if (server.transport === 'stdio') {
       if (!server.command?.trim()) throw new Error('stdio MCP 服务必须配置启动命令')
-      const transport = new StdioClientTransport({ command: server.command, args: server.args || [], env: { ...getDefaultEnvironment(), ...server.env }, cwd: workspace, stderr: 'ignore' })
+      // GUI 启动的 Electron 进程 PATH 常缺少 npm/uvx/docker 等命令；注入平台受信搜索路径，
+      // 让默认的 npx 类 stdio 服务在 Windows 上也能解析（用户显式 env 中的 PATH 优先级最高）。
+      const defaultEnv = getDefaultEnvironment()
+      const trustedPath = getPlatformAdapter().trustedSearchPath().join(path.delimiter)
+      const baseEnv = { ...defaultEnv, ...server.env }
+      baseEnv.PATH = [server.env?.PATH || defaultEnv.PATH || '', trustedPath].filter(Boolean).join(path.delimiter)
+      const transport = new StdioClientTransport({ command: server.command, args: server.args || [], env: baseEnv, cwd: workspace, stderr: 'ignore' })
       await client.connect(transport)
     } else {
       if (!server.url || !/^https?:\/\//.test(server.url)) throw new Error('HTTP MCP 服务必须配置有效 URL')

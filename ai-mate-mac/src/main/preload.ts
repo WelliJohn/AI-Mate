@@ -39,7 +39,7 @@ applyPlatformTag()
 // ===== 推送通道来源校验（sandbox preload 只能 require('electron')，故内联在此）=====
 // 只允许订阅主进程白名单内的推送通道；事件通道与预期不一致时直接丢弃，
 // 保证渲染层不会接收来路不明的通道消息。纯逻辑与 src/main/services/ipc-origin.ts 保持一致。
-const PUSH_CHANNELS = ['permission:request', 'credential:event', 'agent:event', 'schedule:focus', 'app:update-state'] as const
+const PUSH_CHANNELS = ['permission:request', 'credential:event', 'agent:event', 'schedule:focus', 'app:update-state', 'menu:new-task', 'menu:about'] as const
 type PushChannel = (typeof PUSH_CHANNELS)[number]
 
 function subscribe<P>(channel: PushChannel, callback: (payload: P) => void): () => void {
@@ -101,6 +101,8 @@ const api: DesktopAPI = {
   onRunEvent: (callback: (event: RunEvent) => void) => subscribe<RunEvent>('agent:event', callback),
   onCredentialEvent: (callback) => subscribe<CredentialState[]>('credential:event', callback),
   onScheduleFocus: (callback) => subscribe<void>('schedule:focus', callback),
+  onMenuNewTask: (callback: () => void) => subscribe<void>('menu:new-task', callback),
+  onMenuAbout: (callback: () => void) => subscribe<void>('menu:about', callback),
 
   // ===== 模型服务 Provider 注册表 =====
   providerTemplates: (): Promise<ProviderTemplate[]> => ipcRenderer.invoke('providers:templates'),

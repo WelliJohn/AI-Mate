@@ -132,4 +132,12 @@ export class MacAdapter implements PlatformAdapter {
       '/sbin',
     ]
   }
+
+  findSystemPython(): string | null {
+    for (const directory of this.trustedSearchPath()) {
+      const candidate = path.join(directory, 'python3')
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate
+    }
+    return null
+  }
 }

@@ -18,7 +18,7 @@ import type { ModelClient, ModelMessage, ModelStreamEvent, ModelTool, ModelToolC
 import { isContentPolicyError } from './model'
 import type { Store } from '../services/store'
 import type { McpManager } from '../services/mcp'
-import { LOCAL_TOOLS, executeLocalTool, normalizeCommandArguments, type LocalFileRecord, type WorkspaceSnapshotCache } from '../tools/local'
+import { platformLocalTools, executeLocalTool, normalizeCommandArguments, type LocalFileRecord, type WorkspaceSnapshotCache } from '../tools/local'
 import { insideRoot, redactSensitive } from '../services/security'
 import { executionProfile } from '../../shared/data'
 import { PermissionDeniedError, RuntimePermissionService, type PermissionPrompt } from '../services/runtime-permissions'
@@ -389,7 +389,7 @@ export class ToolExecutor {
     }
     const filter = agentId ? roleFilters[agentId] : undefined
     const attachmentOnly = Boolean(runId && this.runReadFiles.has(runId))
-    const local = LOCAL_TOOLS.filter((tool) => enabledTools.has(tool.name) && (!filter || filter.has(tool.name)) && (!attachmentOnly || !['list_files', 'search_files'].includes(tool.name)))
+    const local = platformLocalTools().filter((tool) => enabledTools.has(tool.name) && (!filter || filter.has(tool.name)) && (!attachmentOnly || !['list_files', 'search_files'].includes(tool.name)))
     if (agentId === 'coordinator' || agentId === 'reviewer') return local
     const cacheKey = runId || ''
     if (runId) this.ensureSnapshotCache(runId, session.workspace)

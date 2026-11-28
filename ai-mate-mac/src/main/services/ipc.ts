@@ -31,6 +31,7 @@ import { isCredentialAuthError } from './credentials'
 import type { CredentialManager } from './credentials'
 import type { PermissionDialogManager } from './permission-dialog'
 import type { ProviderStore } from '../providers/provider-store'
+import { getPlatformAdapter } from '../platform'
 
 export interface IpcContext {
   store: Store
@@ -102,6 +103,8 @@ export function registerCoreIpc(context: IpcContext): void {
       agents: AGENTS,
       defaultWorkspace: settings.defaultWorkspace,
       version: app.getVersion(),
+      platform: process.platform,
+      hasCommandSandbox: getPlatformAdapter().hasCommandSandbox,
       providers: providers.list(),
       activeProviderId: providers.activeId(),
     }

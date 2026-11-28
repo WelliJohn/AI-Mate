@@ -12,23 +12,25 @@ import { safeStorage } from 'electron'
 /**
  * 安全存储统一封装。
  *
- * 背景：macOS 上 safeStorage 用 Keychain 加密，密钥与代码签名身份绑定。
- * ad-hoc 签名的应用重新打包后签名标识会变化，或用户清理过钥匙串，
+ * 背景：Electron safeStorage 用操作系统原生密钥箱加密——macOS 为 Keychain、
+ * Windows 为 DPAPI、Linux 为 libsecret，密钥与系统用户/签名身份绑定。
+ * ad-hoc 签名的应用重新打包后签名标识会变化，或用户清理过系统密钥箱，
  * 都会导致旧密文无法解密并抛出
  * "Error while decrypting the ciphertext provided to safeStorage.decryptString"。
  * 这类错误应被识别为「凭证已失效、需要重新登录/重新配置」，而不是让任务整体崩溃。
  */
 
-/** 解密失败：密文损坏、签名/钥匙串变化导致无法还原。 */
+/** 解密失败：密文损坏、签名或系统密钥箱变化导致无法还原。 */
 export class CredentialDecryptError extends Error {
   constructor(
     /** 凭证用途，用于给出可执行的提示，如「模型凭证」「云端登录凭证」。 */
     readonly purpose: string,
     cause?: unknown,
   ) {
+    const reason = process.platform === 'darwin' ? '签名或钥匙串变化' : '签名或系统密钥箱变化'
     const hint = purpose.includes('登录') || purpose.includes('云端')
-      ? `本地${purpose}已失效（签名或钥匙串变化），请退出后重新登录`
-      : `本地${purpose}已失效（签名或钥匙串变化），请重新配置`
+      ? `本地${purpose}已失效（${reason}），请退出后重新登录`
+      : `本地${purpose}已失效（${reason}），请重新配置`
     super(hint)
     this.name = 'CredentialDecryptError'
     if (cause !== undefined) (this as Error & { cause?: unknown }).cause = cause

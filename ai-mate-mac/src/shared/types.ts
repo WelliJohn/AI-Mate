@@ -402,6 +402,10 @@ export interface BootstrapData {
   agents: AgentDefinition[]
   defaultWorkspace: string
   version: string
+  /** 当前运行平台，渲染层据此做文案与快捷键适配。 */
+  platform: import('./platform').DesktopPlatform
+  /** 当前平台是否提供内核级命令沙箱（macOS Seatbelt 为 true，Windows/Linux 为 false）。 */
+  hasCommandSandbox: boolean
   /** 已配置的模型服务清单（不含明文 Key）。 */
   providers: ProviderProfile[]
   /** 当前激活的模型服务 id（无配置时为 undefined，渲染层引导用户新建）。 */
@@ -687,6 +691,9 @@ export interface DesktopAPI {
   onCredentialEvent(callback: (states: CredentialState[]) => void): () => void
   /** 点击定时任务失败的系统通知后聚焦并跳转到定时任务页。 */
   onScheduleFocus(callback: () => void): () => void
+  /** Windows/Linux 应用菜单：新建任务 / 关于（macOS 由原生菜单与渲染层快捷键处理）。 */
+  onMenuNewTask(callback: () => void): () => void
+  onMenuAbout(callback: () => void): () => void
 
   // ===== 模型服务 Provider 注册表（直连 / 网关双模式） =====
   providerTemplates(): Promise<ProviderTemplate[]>

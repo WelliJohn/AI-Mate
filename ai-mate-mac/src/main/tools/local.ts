@@ -129,6 +129,32 @@ export const LOCAL_TOOLS: ModelTool[] = [
   { name: 'run_command', description: '兼容旧版原子命令工具；优先使用 python_run 或 shell_exec。在受限环境执行开发命令（git/node/npm/npx/python，macOS 经 Seatbelt 沙箱、Windows 经白名单与工作区边界约束），不经过 shell 拼接，网络与宿主机一致，第三方依赖安装到应用托管目录，禁止目录外写入；Node/npm/npx 使用应用内置运行时，Python 使用系统解释器', inputSchema: { type: 'object', properties: { command: { type: 'string', enum: ['git', 'node', 'npm', 'npx', 'python3', 'python', 'zsh', 'bash', 'powershell', 'pwsh'] }, args: { type: 'array', items: { type: 'string' }, description: '逐项传递的命令参数，不要拼接成 shell 命令' }, cwd: { type: 'string' }, network: { type: 'boolean' } }, required: ['command', 'args'] } },
 ]
 
+/**
+ * 按当前平台返回模型可见的工具契约：Windows 上 shell_exec 实际由 PowerShell 执行，
+ * 需把描述与 shell 枚举同步改为 PowerShell，避免模型按 POSIX 语法生成必然失败的脚本；
+ * 其余工具与 mac 完全一致。执行层对 shell 字段的差异本身不敏感（Windows 固定走 PowerShell）。
+ */
+export function platformLocalTools(): ModelTool[] {
+  if (!isWindows) return LOCAL_TOOLS
+  return LOCAL_TOOLS.map((tool) => {
+    if (tool.name === 'shell_exec') {
+      const baseSchema = tool.inputSchema as { type: string; properties: Record<string, unknown>; required?: string[]; additionalProperties?: boolean }
+      return {
+        ...tool,
+        description: '在受限环境中执行 Windows PowerShell 命令，锁定 cwd、不加载用户配置、检查提权/格式化/计划任务等高风险命令；command 为完整 PowerShell 字符串，最大 8MB，超过 256KB 时自动分块拼接为临时 .ps1 脚本并完整执行，不要手动拆散；node/npm/npx/python 默认使用应用托管或系统运行时；network 默认 true',
+        inputSchema: {
+          ...baseSchema,
+          properties: {
+            ...baseSchema.properties,
+            shell: { type: 'string', enum: ['powershell', 'pwsh'] },
+          },
+        },
+      }
+    }
+    return tool
+  })
+}
+
 function requiredString(value: unknown, name: string): string {
   if (typeof value !== 'string' || !value.trim()) throw new Error(`工具参数 ${name} 必须是非空字符串`)
   return value
@@ -242,13 +268,17 @@ async function prepareRuntimeBin(temporary: string): Promise<string> {
   return runtimeBin
 }
 
-async function prepareShellCommand(command: string, argsList: string[], temporary: string): Promise<{ args: string[]; display: string }> {
-  const inline = (command === 'zsh' || command === 'bash') && argsList.at(-2) === '-c' ? argsList.at(-1) : undefined
+export async function prepareShellCommand(command: string, argsList: string[], temporary: string): Promise<{ args: string[]; display: string }> {
+  const posixInline = (command === 'zsh' || command === 'bash') && argsList.at(-2) === '-c' ? argsList.at(-1) : undefined
+  const powershellInline = (command === 'powershell' || command === 'pwsh') && argsList.at(-2) === '-Command' ? argsList.at(-1) : undefined
+  const inline = posixInline ?? powershellInline
   if (inline === undefined) return { args: argsList, display: `$ ${command} ${argsList.join(' ')}` }
   const bytes = Buffer.byteLength(inline, 'utf8')
   if (bytes > shellCommandLimit) throw new Error('Shell 命令超过 8MB 上限，请改为读取工作区脚本或数据文件')
   if (bytes <= shellInlineCommandLimit) return { args: argsList, display: `$ ${command} ${argsList.join(' ')}` }
-  const scriptPath = path.join(temporary, 'command.sh')
+  // 超长命令分块拼接为临时脚本。Windows CreateProcess 命令行硬上限约 32K 字符，
+  // 超过 256KB 的内联 -Command 必然启动失败，改用 -File 执行 .ps1；POSIX 侧写 .sh。
+  const scriptPath = path.join(temporary, isWindows ? 'command.ps1' : 'command.sh')
   const content = Buffer.from(inline, 'utf8')
   for (let offset = 0; offset < content.length; offset += shellCommandChunkSize) {
     const chunk = content.subarray(offset, Math.min(offset + shellCommandChunkSize, content.length))
@@ -257,7 +287,9 @@ async function prepareShellCommand(command: string, argsList: string[], temporar
   }
   const flags = argsList.slice(0, -2)
   const chunks = Math.ceil(content.length / shellCommandChunkSize)
-  return { args: [...flags, scriptPath], display: `$ ${command} ${flags.join(' ')} <临时脚本>（超长命令已按 64KB 分块拼接，共 ${chunks} 块，${bytes} bytes）` }
+  const runner = isWindows ? ['-ExecutionPolicy', 'Bypass', '-File'] : flags
+  const finalFlags = isWindows ? [...flags, ...runner] : runner
+  return { args: [...finalFlags, scriptPath], display: `$ ${command} <临时脚本>（超长命令已按 64KB 分块拼接，共 ${chunks} 块，${bytes} bytes）` }
 }
 
 function commandErrorGuidance(output: string): string {
@@ -332,23 +364,22 @@ export function resolveEmbeddedPython(): string | null {
   return executable ?? null
 }
 
-// 在可信搜索路径中查找系统 Python；mac/Linux 找 python3，Windows 找 python.exe / python3.exe。
+// 解析系统 Python：具体探测规则由平台适配器提供
+// （mac/Linux 在可信 PATH 找 python3；Windows 探测 Python3xx 安装目录、py 启动器与受信 PATH）。
 function resolveSystemPython(): string | null {
-  const exeNames = isWindows ? ['python.exe', 'python3.exe'] : ['python3']
-  for (const directory of platform.trustedSearchPath()) {
-    for (const name of exeNames) {
-      const candidate = path.join(directory, name)
-      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate
-    }
-  }
-  return null
+  return platform.findSystemPython()
+}
+
+/** 是否为 Windows 的 py 启动器（需要补 -3 选择 Python 3）。 */
+function isPyLauncher(executable: string): boolean {
+  return isWindows && /(?:^|[\\/])py\.exe$/i.test(executable)
 }
 
 // 兼容旧调用：优先内嵌，其次系统 Python；都不可用时才报错。
 export function embeddedPythonPath(): string {
   const executable = resolveEmbeddedPython() ?? resolveSystemPython()
   if (!executable) throw new Error(isWindows
-    ? '未找到 Python 运行时：请从 python.org 或 Microsoft Store 安装 Python，并勾选 Add to PATH'
+    ? '未找到 Python 运行时：请从 python.org 安装 Python（默认安装位置或 py 启动器均可被识别），或从 Microsoft Store 安装后重试'
     : '未找到 Python 运行时：开源版本不内嵌 Python，请先安装系统 python3（如通过 Homebrew 或 python.org）')
   return executable
 }
@@ -599,17 +630,19 @@ export async function executeLocalTool(name: string, args: Record<string, unknow
       const python = embeddedPython ?? systemPython
       if (isPythonCommand && !python) {
         throw new Error(isWindows
-          ? '未找到 Python 运行时：请从 python.org 或 Microsoft Store 安装 Python，并勾选 Add to PATH 后重试'
+          ? '未找到 Python 运行时：请从 python.org 安装 Python（默认安装位置或 py 启动器均可被识别），或从 Microsoft Store 安装后重试'
           : '未找到 Python 运行时：开源版本不内嵌 Python，请先安装系统 python3（如通过 Homebrew 或 python.org）后重试')
       }
       const runtimeBin = await prepareRuntimeBin(temporary)
       const nodeRuntime = ['node', 'npm', 'npx'].includes(command)
       const nodeScript = command === 'npm' ? embeddedNpmCli('npm') : command === 'npx' ? embeddedNpmCli('npx') : undefined
       const shellCommand = await prepareShellCommand(command, argsList, temporary)
-      // Windows 下 python 的 -B 与资源限制参数不适用 POSIX 的 resource 模块，跳过 RLIMIT 前缀。
+      // Windows 下 python 的 -B 与资源限制参数不适用 POSIX 的 resource 模块，跳过 RLIMIT 前缀；
+      // py.exe 启动器需要先传 -3 选择最新 Python 3，再传业务参数。
+      const pyPrefix = python && isPyLauncher(python) ? ['-3'] : []
       const pythonArgs = python && argsList[0] === '-c' && argsList[1]
-        ? (isWindows ? ['-c', argsList[1], ...argsList.slice(2)] : ['-c', `${pythonRunLimits}${argsList[1]}`, ...argsList.slice(2)])
-        : argsList
+        ? (isWindows ? [...pyPrefix, '-c', argsList[1], ...argsList.slice(2)] : ['-c', `${pythonRunLimits}${argsList[1]}`, ...argsList.slice(2)])
+        : python ? [...pyPrefix, ...argsList] : argsList
       const executableArgs = python ? ['-B', ...pythonArgs] : nodeScript ? [nodeScript, ...argsList] : shellCommand.args
       // Windows 上裸命令名（git/node/python）需依赖 PATH 解析；node 运行时仍用 Electron 自身。
       const executable = python || (nodeRuntime ? process.execPath : command)

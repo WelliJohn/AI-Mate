@@ -235,7 +235,7 @@ describe('push channel consistency', () => {
     for (const channel of sent) expect(PUSH_CHANNELS as readonly string[]).toContain(channel)
   })
   it('never exposes a plaintext api key through push channels', () => {
-    expect(PUSH_CHANNELS).toHaveLength(5)
+    expect(PUSH_CHANNELS).toHaveLength(7)
     expect(PUSH_CHANNELS).not.toContain('settings:save')
   })
 })

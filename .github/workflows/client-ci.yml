@@ -50,7 +50,7 @@ jobs:
         run: npm run build
 
   quality-windows:
-    name: Lint · Typecheck · Test (windows-latest)
+    name: Lint · Typecheck · Test · Build (windows-latest)
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -75,3 +75,7 @@ jobs:
 
       - name: Unit tests
         run: npm run test
+
+      # 与 mac 门禁对齐：验证 Windows 侧产物构建（主进程 tsc + 渲染层 vite）可通过。
+      - name: Build
+        run: npm run build

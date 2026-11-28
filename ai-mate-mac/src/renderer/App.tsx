@@ -22,6 +22,7 @@ import SchedulesPage from './pages/SchedulesPage'
 import SettingsPage, { type SettingsTab } from './pages/SettingsPage'
 import PermissionDialog from './components/PermissionDialog'
 import ProviderPanel from './components/ProviderPanel'
+import { setDesktopPlatform, hasPrimaryModifier, modKeyLabel } from '@shared/platform'
 
 type View = 'workbench' | 'workflows' | 'skills' | 'agents' | 'connections' | 'files' | 'schedules' | 'settings'
 const navigation = [
@@ -78,6 +79,7 @@ export default function App() {
     if (initialized.current) return
     initialized.current = true
     void window.desktop.getBootstrap().then((bootstrap) => {
+      setDesktopPlatform(bootstrap.platform)
       setData(bootstrap)
       setProviders(bootstrap.providers)
       setActiveId(bootstrap.sessions[0]?.id || null)
@@ -147,6 +149,10 @@ export default function App() {
       setActiveId(created.id); setView('workbench')
     } catch (error) { notify(String(error), true) }
   }, [activeId, data, endSession, hasProvider, notify])
+
+  // Windows/Linux 应用菜单回调（macOS 由原生菜单与渲染层快捷键处理）。
+  useEffect(() => window.desktop.onMenuNewTask(() => { void createSession() }), [createSession])
+  useEffect(() => window.desktop.onMenuAbout(() => setSettingsTab('about')), [])
 
   const deleteSession = async (id: string) => {
     if (!data) return
@@ -231,7 +237,7 @@ export default function App() {
 
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
-      if (!event.metaKey) return
+      if (!hasPrimaryModifier(event)) return
       if (event.key.toLowerCase() === 'n') { event.preventDefault(); void createSession() }
       if (event.key.toLowerCase() === 'k') { event.preventDefault(); setView('workbench'); setTimeout(() => window.dispatchEvent(new Event('focus-composer')), 0) }
       if (event.key === ',') { event.preventDefault(); setSettingsTab('basic') }
@@ -263,7 +269,7 @@ export default function App() {
       <button className="sidebar-brand" title={sidebarCollapsed ? '展开左侧栏' : '折叠左侧栏'} aria-label={sidebarCollapsed ? '展开左侧栏' : '折叠左侧栏'} aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed((current) => !current)}>
         <Logo compact={sidebarCollapsed} />{sidebarCollapsed ? <PanelLeftOpen className="sidebar-collapse-icon" size={15} /> : <PanelLeftClose className="sidebar-collapse-icon" size={15} />}
       </button>
-      <button className="new-task-button" title="新建任务 ⌘ N" aria-label="新建任务" onClick={() => void createSession()}><Plus size={17} /><span>新建任务</span><kbd>⌘ N</kbd></button>
+      <button className="new-task-button" title={`新建任务 ${modKeyLabel()} N`} aria-label="新建任务" onClick={() => void createSession()}><Plus size={17} /><span>新建任务</span><kbd>{modKeyLabel()} N</kbd></button>
       <nav className="main-nav" aria-label="主导航">
         <span className="nav-section-label">工作空间</span>
         {navigation.map((item) => <NavButton key={item.id} item={item} active={view === item.id} onClick={() => setView(item.id)} />)}
@@ -280,7 +286,7 @@ export default function App() {
           {hasProvider && <span className="status-dot pulse" />}
         </button>
         <div className="sidebar-system-actions">
-          <button className={`settings-link ${settingsTab ? 'active' : ''}`} title="偏好设置 ⌘ ," aria-label="偏好设置" onClick={() => setSettingsTab('providers')}><Settings2 size={16} /><span className="settings-label">偏好设置</span></button>
+          <button className={`settings-link ${settingsTab ? 'active' : ''}`} title={`偏好设置 ${modKeyLabel()} ,`} aria-label="偏好设置" onClick={() => setSettingsTab('providers')}><Settings2 size={16} /><span className="settings-label">偏好设置</span></button>
         </div>
         <div className="privacy-status"><ShieldCheck size={12} /><span>本地数据 · 安全可控</span><span className="version">v{data.version}</span></div>
       </div>

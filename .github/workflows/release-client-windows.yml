@@ -150,7 +150,7 @@ jobs:
 
       - name: Verify release manifest & checksums (no release tag)
         if: steps.gate.outputs.run == 'false'
-        run: node scripts/verify-release.mjs
+        run: node scripts/verify-release.mjs --require-blockmaps
 
       - name: Upload artifacts (no release tag)
         if: steps.gate.outputs.run == 'false'

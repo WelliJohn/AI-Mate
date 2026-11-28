@@ -13,9 +13,16 @@
  * 桌面端的少量能力依赖操作系统原生机制（命令沙箱、本机 OCR、图像转码、遗留文档转换）。
  * 本模块把这些差异收敛到统一接口，业务代码（tools/local.ts、agent/attachment-content.ts、
  * tools/extract.ts）只依赖接口，由 `index.ts` 按 process.platform 选择实现：
- *   - darwin ：原有 Seatbelt / Vision / sips / textutil 行为，保持逐字节不变；
- *   - win32  ：Job Object 资源约束 + 白名单校验、Windows.Media.Ocr、纯 JS 转码、纯 JS 文档解析；
- *   - 其余   ：Linux 走与 mac 接近的受限执行（无内核沙箱时降级）。
+ *   - darwin ：Seatbelt（sandbox-exec）内核沙箱 / Vision OCR / sips / textutil；
+ *   - win32 ：无免驱动内核沙箱，以命令白名单 + 高风险拦截 + shell:false 参数化执行 +
+ *     工作区写入边界 + 超时/输出上限构成应用层约束；OCR 走 WinRT、转码走 jimp+WIC、
+ *     遗留文档走纯 JS 与 Word COM 兜底；
+ *   - 其余   ：Linux 走与 Windows 接近的受限执行（无内核沙箱时降级）。
+ *
+ * 注意：Windows 适配器的 execSandboxed 目前不强制 writableRoots/readonlyRoots/allowNetwork
+ * （Seatbelt 等价能力需要内核驱动或 AppContainer 改造），这些参数在 mac 上完全生效，
+ * 在 Windows 上由上层 runtime-permissions 的工作区边界与命令白名单兜底；hasCommandSandbox
+ * 如实暴露该差异，渲染层据此展示不同的安全说明。
  */
 
 /** 受限命令执行的入参，跨平台统一描述。 */
@@ -88,4 +95,10 @@ export interface PlatformAdapter {
 
   /** 该平台默认的可执行命令搜索路径（不继承宿主 PATH，避免版本管理器污染）。 */
   trustedSearchPath(): string[]
+
+  /**
+   * 解析系统 Python 可执行文件；找不到返回 null（由上层给安装指引）。
+   * mac/Linux 在可信 PATH 中找 python3；Windows 探测标准安装目录、py 启动器与受信 PATH。
+   */
+  findSystemPython(): string | null
 }

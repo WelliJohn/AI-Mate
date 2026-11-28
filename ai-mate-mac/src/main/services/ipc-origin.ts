@@ -108,6 +108,8 @@ export const PUSH_CHANNELS = [
   'agent:event',
   'schedule:focus',
   'app:update-state',
+  'menu:new-task',
+  'menu:about',
 ] as const
 
 export type PushChannel = (typeof PUSH_CHANNELS)[number]

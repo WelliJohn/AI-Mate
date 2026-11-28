@@ -8,6 +8,8 @@
  */
 
 import { execFile } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
 import { promisify } from 'node:util'
 import type { OcrOptions, PlatformAdapter, SandboxExecOptions, SandboxExecResult } from './types'
 import { transcodeJpegWindows } from './windows-image'
@@ -59,5 +61,13 @@ export class LinuxAdapter implements PlatformAdapter {
 
   trustedSearchPath(): string[] {
     return ['/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin', '/opt/bin']
+  }
+
+  findSystemPython(): string | null {
+    for (const directory of this.trustedSearchPath()) {
+      const candidate = path.join(directory, 'python3')
+      if (fs.existsSync(candidate)) return candidate
+    }
+    return null
   }
 }

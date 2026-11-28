@@ -93,12 +93,14 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 ---
 
-## 📣 最近更新（v1.2.0）
+## 📣 最近更新（v1.3.0）
 
+- 🪟 **Windows 功能全面对齐 macOS**：Python 标准安装位/py 启动器自动探测、PowerShell 超长命令分块执行、HEIC/WEBP 图片 WIC 兜底转码、Word COM 遗留文档提取（1.3.0）
+- ⌨️ 跨平台快捷键与文案：Windows 下 Ctrl+N/K/, 生效，密钥箱/沙箱/文件管理器等文案按平台显示，不再硬编码 macOS（1.3.0）
+- 🔔 Windows 应用身份（AUMID）与完整应用菜单、MCP stdio 受信 PATH 注入、OCR 改用路径 API 兼容 UNC（1.3.0）
 - 📄 Word/PDF 中文导出全面修复：跨平台中文字体栈（告别 Windows 方框）、AUTO 比例行距、Markdown 原生渲染；PDF 真表格、配图、页码与截断提示（1.2.0）
 - 📊 PPT 引擎重构：统一设计令牌、删除无数据源假图表、新增章节分隔页与数据表格页（1.2.0）
 - 🔐 本地日志脱敏 + AES-256-GCM 加密落盘、全局异常捕获、IPC 全通道来源守卫（1.2.0）
-- ⚡ ModelClient 连接池复用，减少重复建连与钥匙串解密（1.2.0）
 - 🚦 修复私有仓库发布后清单校验误报 404：改为经 GitHub Assets API 下载更新清单（1.1.4）
 - 📦 完整记录见 [CHANGELOG.md](./CHANGELOG.md)
 
@@ -172,17 +174,17 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 📦 下载安装
 
-**👉 [点此下载最新版 v1.2.0](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
+**👉 [点此下载最新版 v1.3.0](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
 双击即用，无需注册、无需配置服务器。也可持续从 [全部 Release](https://github.com/WelliJohn/AI-Mate/releases) 获取历史版本。
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
-| `AI-Mate-1.2.0-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
-| `AI-Mate-1.2.0-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-Setup-1.2.0-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
-| `AI-Mate-Setup-1.2.0-arm64.exe` | Windows on ARM | ARM64 安装包 |
-| `AI-Mate-Portable-1.2.0-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-1.2.0-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `AI-Mate-1.3.0-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-1.3.0-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-Setup-1.3.0-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
+| `AI-Mate-Setup-1.3.0-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-1.3.0-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `AI-Mate-1.3.0-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
 | `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
 > macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如提示
@@ -207,7 +209,8 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 > **关于 Python 能力**：开源版本不内嵌 284MB 的 Python 运行时以减小体积。`python_run` /
 > `shell_exec` 中的 `python3` 会自动回退到系统 Python——macOS 推荐 `brew install python`，
-> Windows 从 [python.org](https://www.python.org) 或 Microsoft Store 安装并勾选 *Add to PATH*；
+> Windows 从 [python.org](https://www.python.org) 或 Microsoft Store 安装即可，应用会自动探测
+> 标准安装目录（`Python3xx`）、`py` 启动器与系统受信路径，无需手动配置 PATH；
 > 未安装时相关工具会给出明确提示，其余功能不受影响。
 
 ---
@@ -250,8 +253,9 @@ npm run dist:win  # Windows：产出 NSIS 安装包、portable 绿色版及 late
 
 > 同一套 TypeScript 源码通过 `src/main/platform/` 平台抽象层适配两个系统：macOS 走 Seatbelt
 > 沙箱、Vision OCR、sips、textutil；Windows 走白名单 + 工作区边界约束、内置 Windows.Media.Ocr、
-> 纯 JS（jimp）图像转码与 RTF/ODT 文档解析。Windows 的内核级目录沙箱无等价免驱动方案，
-> 因此以应用层白名单与最小权限替代；密钥在 Windows 上经 DPAPI（Electron safeStorage）加密。
+> jimp + 系统 WIC 图像转码（含 HEIC/WEBP 兜底）、RTF/ODT 纯 JS 解析与 Word COM 遗留文档兜底。
+> Windows 的内核级目录沙箱无等价免驱动方案，因此以应用层白名单与最小权限替代（设置页会如实说明
+> 本平台无内核沙箱）；密钥在 Windows 上经 DPAPI（Electron safeStorage）加密。
 
 ### 方式三：可选的自托管模型网关
 
