@@ -31,9 +31,10 @@ describe('cross-platform font stack', () => {
     expect(file!.endsWith('NotoSansSC-Regular.ttf')).toBe(true)
   })
   it('prefers the bundled bold face when present', () => {
-    const file = resolveBundledFontFile('bold', (candidate) => candidate.endsWith('NotoSansSC-Bold.ttf'))
+    // 粗体随包字体为 OTF/CFF（pdfkit 支持且非 ttc 集合）。
+    const file = resolveBundledFontFile('bold', (candidate) => candidate.endsWith('NotoSansSC-Bold.otf'))
     expect(file).toBeTruthy()
-    expect(file!.endsWith('NotoSansSC-Bold.ttf')).toBe(true)
+    expect(file!.endsWith('NotoSansSC-Bold.otf')).toBe(true)
   })
   it('returns null when no bundled font file exists', () => {
     expect(resolveBundledFontFile('regular', none)).toBeNull()
@@ -43,30 +44,34 @@ describe('cross-platform font stack', () => {
     expect(resolveBundledChineseFont()).toBe(resolveBundledFontFile('regular'))
     expect(resolveBundledChineseFont()).toBeTruthy()
   })
-  it('falls back to macOS system fonts when no bundled font is available', () => {
+  it('macOS 的 ttc 系统字体同样被过滤（pdfkit 不支持集合），仅在存在单文件候选时走系统字体', () => {
     const stack = resolveChineseFontStack({ platform: 'darwin', exists: (file) => file.includes('Hiragino Sans GB') })
-    expect(stack.origin).toBe('system')
-    expect(stack.regular?.name).toBe('Hiragino Sans GB')
-    expect(stack.bold?.face).toBe('HiraginoSansGB-W6')
+    // 当前 mac 系统候选全部为 ttc，过滤后无系统单文件，随包字体又被 exists 排除 → fallback。
+    expect(stack.origin).toBe('fallback')
+    expect(stack.regular).toBeNull()
   })
-  it('falls back to Windows system fonts when no bundled font is available', () => {
-    const stack = resolveChineseFontStack({ platform: 'win32', exists: (file) => file.endsWith('msyh.ttc') || file.endsWith('msyhbd.ttc') })
-    expect(stack.origin).toBe('system')
-    expect(stack.regular?.file).toBe('C:\\Windows\\Fonts\\msyh.ttc')
-    expect(stack.bold?.file).toContain('msyhbd')
+  it('跳过 Windows 不被 pdfkit 支持的 .ttc 集合，回落到 ttf 系统字体', () => {
+    // 仅 ttc 存在时：全部被过滤，进入 fallback（不会注册到必抛错的 ttc）。
+    const ttcOnly = resolveChineseFontStack({ platform: 'win32', exists: (file) => file.endsWith('.ttc') })
+    expect(ttcOnly.origin).toBe('fallback')
+    expect(ttcOnly.regular).toBeNull()
+    // 同时存在 ttf（simhei）时：选中 ttf 单文件而不是 ttc。
+    const withTtf = resolveChineseFontStack({ platform: 'win32', exists: (file) => file.endsWith('.ttc') || file.endsWith('simhei.ttf') })
+    expect(withTtf.regular?.name).toBe('SimHei')
+    expect(withTtf.regular?.origin).toBe('system')
   })
   it('accepts SimHei as a Windows regular face', () => {
     const stack = resolveChineseFontStack({ platform: 'win32', exists: (file) => file.endsWith('simhei.ttf') })
     expect(stack.regular?.name).toBe('SimHei')
     expect(stack.regular?.origin).toBe('system')
   })
-  it('falls back to Linux Noto CJK fonts and uses the same list on unknown platforms', () => {
-    const linux = resolveChineseFontStack({ platform: 'linux', exists: (file) => file.includes('NotoSansCJK-Regular') })
+  it('falls back to Linux 单文件 ttf 字体（ttc 集合已被过滤）并在未知平台沿用同一列表', () => {
+    const linux = resolveChineseFontStack({ platform: 'linux', exists: (file) => file.includes('DroidSansFallbackFull.ttf') })
     expect(linux.origin).toBe('system')
-    expect(linux.regular?.name).toBe('Noto Sans CJK SC')
-    const unknown = resolveChineseFontStack({ platform: 'aix' as NodeJS.Platform, exists: (file) => file.includes('wqy-microhei') })
+    expect(linux.regular?.name).toBe('Droid Sans Fallback')
+    const unknown = resolveChineseFontStack({ platform: 'aix' as NodeJS.Platform, exists: (file) => file.includes('DroidSansFallbackFull.ttf') })
     expect(unknown.origin).toBe('system')
-    expect(unknown.regular?.name).toBe('WenQuanYi Micro Hei')
+    expect(unknown.regular?.name).toBe('Droid Sans Fallback')
   })
   it('reports the fallback origin when no font exists on the platform', () => {
     const stack = resolveChineseFontStack({ platform: 'linux', exists: none })
@@ -82,8 +87,8 @@ describe('cross-platform font stack', () => {
   })
   it('records every probed candidate for diagnostics', () => {
     const stack = resolveChineseFontStack({ platform: 'linux', exists: none })
-    expect(stack.probed.some((entry) => entry.includes('NotoSansCJK'))).toBe(true)
-    expect(stack.probed.length).toBeGreaterThanOrEqual(4)
+    // 随包目录与被过滤后的系统单文件候选都会记录。
+    expect(stack.probed.length).toBeGreaterThan(0)
   })
   it('defaults to the current process platform', () => {
     const stack = resolveChineseFontStack({ exists: none })
@@ -134,11 +139,11 @@ describe('cross-platform font stack', () => {
     expect(text).toContain('bundled')
     expect(text).not.toContain('回落 Helvetica')
   })
-  it('never mixes a missing bold face into a resolved regular stack without a name', () => {
+  it('ttc 系统字体被过滤后如实报告 fallback，不再假装解析到集合字体', () => {
     const stack = resolveChineseFontStack({ platform: 'win32', exists: (file) => file.endsWith('simsun.ttc') })
     const text = describeFontStack(stack)
-    expect(text).toContain('SimSun')
-    expect(text).not.toContain('—（')
+    expect(text).toContain('Helvetica')
+    expect(stack.origin).toBe('fallback')
   })
   it('keeps font stack resolution free of filesystem side effects', () => {
     const stack = resolveChineseFontStack({ platform: 'darwin', exists: none })

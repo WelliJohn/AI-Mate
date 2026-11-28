@@ -93,8 +93,10 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 ---
 
-## 📣 最近更新（v1.3.0）
+## 📣 最近更新（v1.3.1）
 
+- 🩹 **修复 Windows 导出 PDF 标题/表头中文乱码**：随包补齐 Noto Sans SC Bold 字体并过滤 pdfkit 不支持的 ttc 集合，Windows CI 发布链路恢复（1.3.1）
+- 🧩 技能中心新增外部开源技能官方目录跳转入口，下载后可本地导入（1.3.1）
 - 🪟 **Windows 功能全面对齐 macOS**：Python 标准安装位/py 启动器自动探测、PowerShell 超长命令分块执行、HEIC/WEBP 图片 WIC 兜底转码、Word COM 遗留文档提取（1.3.0）
 - ⌨️ 跨平台快捷键与文案：Windows 下 Ctrl+N/K/, 生效，密钥箱/沙箱/文件管理器等文案按平台显示，不再硬编码 macOS（1.3.0）
 - 🔔 Windows 应用身份（AUMID）与完整应用菜单、MCP stdio 受信 PATH 注入、OCR 改用路径 API 兼容 UNC（1.3.0）
@@ -174,17 +176,17 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 📦 下载安装
 
-**👉 [点此下载最新版 v1.3.0](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
+**👉 [点此下载最新版 v1.3.1](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
 双击即用，无需注册、无需配置服务器。也可持续从 [全部 Release](https://github.com/WelliJohn/AI-Mate/releases) 获取历史版本。
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
-| `AI-Mate-1.3.0-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
-| `AI-Mate-1.3.0-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-1.3.1-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-1.3.1-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
 | `AI-Mate-Setup-1.3.0-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
 | `AI-Mate-Setup-1.3.0-arm64.exe` | Windows on ARM | ARM64 安装包 |
 | `AI-Mate-Portable-1.3.0-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-1.3.0-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `AI-Mate-1.3.1-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
 | `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
 > macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如提示

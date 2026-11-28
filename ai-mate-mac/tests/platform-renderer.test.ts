@@ -24,8 +24,9 @@ describe('渲染层平台工具', () => {
   beforeEach(() => setDesktopPlatform(undefined))
   afterEach(() => setDesktopPlatform(undefined))
 
-  it('默认回退为 darwin，bootstrap 注入后切换平台', () => {
-    expect(getDesktopPlatform()).toBe('darwin')
+  it('未注入平台时按运行环境回退，bootstrap 注入后切换平台', () => {
+    // 单元测试在不同 OS runner 上运行，回退值应等于当前 process.platform。
+    expect(getDesktopPlatform()).toBe(process.platform)
     setDesktopPlatform('win32')
     expect(isWindows()).toBe(true)
     expect(isMac()).toBe(false)

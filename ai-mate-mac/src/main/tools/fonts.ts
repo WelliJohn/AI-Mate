@@ -39,10 +39,10 @@ export interface ChineseFontStack {
   probed: string[]
 }
 
-/** 随包字体：Noto Sans SC（OFL，可商用、可随安装包分发）。补齐常规 + 粗体两个字面。 */
+/** 随包字体：Noto Sans SC（OFL，可商用、可随安装包分发）。常规为 TTF，粗体为 OTF/CFF（pdfkit 均支持，且都不是 ttc 集合）。 */
 export const BUNDLED_FONT_FILES: Record<FontWeight, string[]> = {
   regular: ['NotoSansSC-Regular.ttf', 'NotoSansSC-Medium.ttf'],
-  bold: ['NotoSansSC-Bold.ttf', 'NotoSansSC-SemiBold.ttf'],
+  bold: ['NotoSansSC-Bold.otf', 'NotoSansSC-SemiBold.ttf', 'NotoSansSC-Bold.ttf'],
 }
 
 interface SystemCandidate {
@@ -125,8 +125,13 @@ export function resolveBundledChineseFont(): string | null {
 }
 
 function platformCandidates(platform: NodeJS.Platform, weight: FontWeight): SystemCandidate[] {
-  if (platform === 'darwin' || platform === 'win32' || platform === 'linux') return SYSTEM_FONT_CANDIDATES[platform][weight]
-  return SYSTEM_FONT_CANDIDATES.linux[weight]
+  if (platform === 'darwin' || platform === 'win32' || platform === 'linux') {
+    // pdfkit 不支持 .ttc 字体集合（注册直接抛 "Not a supported font format"），
+    // 系统候选中的 ttc 必须剔除，否则粗体静默回退 Helvetica，标题/表头中文无字形且
+    // 文本提取乱码（Windows 系统中文字体几乎都是 ttc）。ttf/otf 单文件候选保留。
+    return SYSTEM_FONT_CANDIDATES[platform][weight].filter((candidate) => !candidate.file.toLowerCase().endsWith('.ttc'))
+  }
+  return SYSTEM_FONT_CANDIDATES.linux[weight].filter((candidate) => !candidate.file.toLowerCase().endsWith('.ttc'))
 }
 
 export interface FontStackOptions {
@@ -146,7 +151,9 @@ export function resolveChineseFontStack(options: FontStackOptions = {}): Chinese
     const bundled = resolveBundledFontFile(weight, exists)
     if (bundled) {
       probed.push(bundled)
-      return { name: weight === 'bold' ? 'NotoSansSC Bold' : 'NotoSansSC', file: bundled, weight, origin: 'bundled' }
+      // OTF/CFF 粗体与 TTF 常规字面注册名区分，便于 PDF 内引用。
+      const faceName = bundled.toLowerCase().endsWith('.otf') ? 'NotoSansSC-Bold' : (weight === 'bold' ? 'NotoSansSC Bold' : 'NotoSansSC')
+      return { name: faceName, file: bundled, weight, origin: 'bundled' }
     }
     for (const candidate of platformCandidates(platform, weight)) {
       probed.push(candidate.file)

@@ -3,7 +3,21 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [1.3.1] — 2026
+
+### 修复（Fixed）
+
+- **修复 Windows 导出 PDF 标题/表头中文乱码与文本不可提取**：根因是 pdfkit/fontkit
+  不支持 `.ttc` 字体集合（注册直接抛 `Not a supported font format`），而 Windows 系统
+  中文字体（msyh/simhei/simsun）与 mac 系统字体全部是 ttc，粗体静默回退 Helvetica 后
+  中文无字形、ToUnicode 映射损坏。修复：① 随包补齐 Noto Sans SC **Bold** 字面
+  （OFL-1.1，OTF/CFF，8.5MB），常规 + 粗体均走随包字体；② 字体解析层过滤全部
+  `.ttc` 系统候选，避免注册必抛错的集合文件；③ 修正平台工具测试在非 darwin runner
+  上的默认值断言。该问题自 1.2.0 起导致 Windows CI 单测红灯、Windows 发布工作流无法通过。
+
+### 新增（Added）
+
+- 技能中心新增「外部开源技能」跳转入口（详见下方 Unreleased 条目，随本版首次发布）。
 
 ### 技能中心：外部开源技能跳转入口
 
