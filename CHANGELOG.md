@@ -3,6 +3,16 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号参考 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### 修复（Fixed）
+
+- 修复模型配置弹窗在矮窗口下内容超出却无法感知滚动的问题：首启引导弹窗补齐 flex
+  高度约束与独立滚动，配置弹窗与引导弹窗统一加粗滚动条（9px、紫色 thumb、hover
+  加深、Firefox `scrollbar-width:thin` 适配），`overscroll-behavior:contain` 防止滚动穿透。
+- 模型配置页边距美化：修复模板卡片/已配置列表贴边、与弹窗边框无间隔的问题，补齐
+  modal-body 与设置卡片内边距、模板网格与列表间距，并在矮屏断点压缩留白优先保证内容高度。
+
 ## [1.3.1] — 2026
 
 ### 修复（Fixed）

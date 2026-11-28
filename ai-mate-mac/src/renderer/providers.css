@@ -519,8 +519,8 @@
   background: var(--primary-soft);
   color: var(--primary);
 }
-.provider-onboarding-modal { position: relative; }
-.provider-onboarding-modal .modal-body { padding-top: 26px; }
+.provider-onboarding-modal { position: relative; display: flex; flex-direction: column; }
+.provider-onboarding-modal .modal-body { flex: 1; min-height: 0; padding-top: 26px; }
 
 .composer-model-kind-dot {
   width: 7px;
@@ -583,3 +583,62 @@
   box-shadow: inset 3px 0 0 var(--primary);
 }
 .settings-nav button.settings-nav-providers svg { color: var(--primary); }
+
+/* ============================================================
+   弹窗内模型服务页：滚动可见性与边距修复
+   背景：配置弹窗 modal-body 为 overflow:hidden，实际滚动发生在
+   .settings-page-embedded / .provider-onboarding-modal .modal-body；
+   原滚动条过细且轨道透明，矮窗口下用户无法感知可滚动，且内容贴边。
+   ============================================================ */
+
+/* 滚动容器：预留右侧与底部呼吸空间，滚动条常驻可感知 */
+.settings-page-embedded {
+  padding: 24px 26px 30px;
+  scrollbar-width: thin;
+  scrollbar-color: #c9c2e4 transparent;
+  overscroll-behavior: contain;
+}
+.settings-page-embedded::-webkit-scrollbar { width: 9px; }
+.settings-page-embedded::-webkit-scrollbar-track { background: transparent; margin: 8px 0; }
+.settings-page-embedded::-webkit-scrollbar-thumb {
+  background: #d2cbe8;
+  border: 2px solid #f8f9fc;
+  border-radius: 99px;
+}
+.settings-page-embedded::-webkit-scrollbar-thumb:hover { background: #b3a7de; }
+
+/* 配置弹窗内的设置卡片：与弹窗边缘、左侧导航保持清晰间隔 */
+.configuration-modal .settings-layout { gap: 22px; }
+.configuration-modal .settings-content { padding: 24px 26px; }
+
+/* 模型服务面板自身留白，避免模板网格紧贴卡片边框 */
+.configuration-modal .provider-panel { gap: 22px; }
+.configuration-modal .provider-template-grid { gap: 14px; }
+.configuration-modal .provider-list { gap: 13px; }
+
+/* 首启引导弹窗：modal-body 默认 padding 为 0，补齐内边距并让其自身可滚动 */
+.provider-onboarding-modal .modal-body {
+  padding: 26px 30px 30px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c9c2e4 transparent;
+  overscroll-behavior: contain;
+}
+.provider-onboarding-modal .modal-body::-webkit-scrollbar { width: 9px; }
+.provider-onboarding-modal .modal-body::-webkit-scrollbar-track { background: transparent; margin: 8px 0; }
+.provider-onboarding-modal .modal-body::-webkit-scrollbar-thumb {
+  background: #d2cbe8;
+  border: 2px solid #fff;
+  border-radius: 99px;
+}
+.provider-onboarding-modal .modal-body::-webkit-scrollbar-thumb:hover { background: #b3a7de; }
+.provider-onboarding { gap: 20px; }
+.provider-onboarding .provider-template-grid { gap: 14px; }
+.provider-onboarding-footer { padding-bottom: 4px; }
+
+/* 矮屏：压缩弹窗内边距，优先保证内容区高度 */
+@media (max-height: 720px) {
+  .settings-page-embedded { padding: 18px 20px 24px; }
+  .provider-onboarding-modal .modal-body { padding: 20px 22px 24px; }
+  .configuration-modal .settings-content { padding: 18px 20px; }
+}
