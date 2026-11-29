@@ -11,7 +11,6 @@
 | `ai-mate-mac` | 跨平台 Electron 客户端（React 19 + Electron 45，macOS / Windows） | 否，可独立运行 |
 | `ai-mate-server` | 无状态 OpenAI 兼容模型网关（Spring Boot，无 DB/Redis/登录） | 可选 |
 | `deploy/gateway` | 网关单容器 Docker Compose | 可选 |
-| `ai-mate-windows` | Windows 同源客户端（待从 mac 重新同源，见其 README） | 否 |
 
 两种模型接入方式在客户端是同一套 Provider 抽象：
 

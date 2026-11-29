@@ -283,7 +283,6 @@ curl http://127.0.0.1:8080/health      # {"status":"UP"}
 │   ├── src/main/providers/   # 模型服务注册表：直连/网关双模式核心
 │   └── src/main/platform/    # 平台抽象层：macOS / Windows / Linux 差异收敛
 ├── ai-mate-server/     # 可选：无状态模型网关（Spring Boot，纯转发，无 DB/登录）
-├── ai-mate-windows/    # 历史旧基线（已废弃，Windows 能力已并入 ai-mate-mac）
 ├── deploy/gateway/     # 网关单容器 Docker Compose
 ├── docs/               # 架构与构建文档、产品截图
 └── .github/workflows/  # CI/CD：双平台构建发布、质量门禁、许可证检查
