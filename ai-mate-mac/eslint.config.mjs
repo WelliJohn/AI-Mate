@@ -38,4 +38,13 @@ export default tseslint.config(
       globals: { ...globals.node },
     },
   },
+  {
+    // 发布/构建辅助脚本运行在 Node 环境，使用 console/fetch 等内置全局。
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { ...globals.node },
+    },
+  },
 )
