@@ -67,7 +67,8 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 1. **[下载安装](https://github.com/WelliJohn/AI-Mate/releases/latest)**（macOS / Windows 双平台，免配置）
 2. 打开后在首启引导里挑一个厂商模板 → **粘贴你的 API Key** → 点「测试连接」
-3. 开始对话、丢文件给 Agent、让它直接产出 Word / PPT / Excel / PDF
+3. 在空会话页**点一张场景卡片**（周报 / PPT / 会议纪要 / 表格分析等 12 个内置场景），
+   任务提示词和执行模式会自动填好，直接发送即可拿到 Word / PPT / Excel / PDF 成品
 
 > 没有 Key？装个 [Ollama](https://ollama.com) 跑本地模型，**一分钱不花**也能完整体验。
 
@@ -93,7 +94,16 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 ---
 
-## 📣 最近更新（v1.3.2）
+## 📣 最近更新（v1.4.0）
+
+- 🧩 **场景模板库上线**：空会话页从 3 张卡片扩展为 12 个可直接点击的办公场景（周报、PPT、会议纪要、表格分析、合同审阅、竞品分析等），点击即自动填好任务提示词与执行模式，并标注预期产出（Word / PPT / Excel / 文字）（1.4.0）
+- ⚙️ **三档执行模式重构**：快速 / 均衡 / 极致现在真正拉开差异——「均衡」改为显式下发 `reasoning_effort: medium`（此前省略导致部分厂商按 high 运行，反而更慢）；历史上下文改为条数 + token 双预算（8k / 24k / 60k）；并行工具数 6 / 8 / 10；快速档跳过检索复核以省往返（1.4.0）
+- 🎬 新增 ffmpeg 演示录制脚本 `scripts/record-demo-gif.sh`，可复现 README 中的场景演示 GIF（1.4.0）
+- 🧹 清理开源重构遗留的旧商业版更新说明文件（1.4.0）
+- 历史版本（1.3.2 及更早）见下方完整记录
+
+<details>
+<summary>📜 展开查看 1.3.x 历史更新</summary>
 
 - 🪟 **模型配置弹窗可滚动性与边距修复**：矮窗口下内容超出可正常滚动、滚动条清晰可见，模板卡片不再贴边（1.3.2）
 - 🩹 **修复 Windows 导出 PDF 标题/表头中文乱码**：随包补齐 Noto Sans SC Bold 字体并过滤 pdfkit 不支持的 ttc 集合，Windows CI 发布链路恢复（1.3.1）
@@ -106,6 +116,8 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 - 🔐 本地日志脱敏 + AES-256-GCM 加密落盘、全局异常捕获、IPC 全通道来源守卫（1.2.0）
 - 🚦 修复私有仓库发布后清单校验误报 404：改为经 GitHub Assets API 下载更新清单（1.1.4）
 - 📦 完整记录见 [CHANGELOG.md](./CHANGELOG.md)
+
+</details>
 
 ---
 
@@ -120,6 +132,17 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 ### 🛠️ 本地 AI Agent 与工具调用
 不只是聊天。内置 Agent 编排引擎，可自主拆解任务、调用工具、读写工作区文件、生成办公文档，
 配合 **deny / allow / ask 三级权限、敏感路径拦截、本地沙箱与逐项授权**，能力强但不越界。
+
+执行强度提供 **快速 / 均衡 / 极致** 三档，差异对用户完全透明（按钮悬浮可见具体参数）：
+
+| 档位 | 思考强度 | 上下文预算 | 单步超时 | 并行工具 | 检索复核 | 适合 |
+|---|---|---|---|---|---|---|
+| **快速** | low | 8 条 / 8k token | 60 秒 | 6 | 不复核 | 问答、摘要、轻量任务 |
+| **均衡**（默认） | medium | 24 条 / 24k token | 120 秒 | 8 | 2 次检索后复核 | 大多数日常办公 |
+| **极致** | high | 40 条 / 60k token | 300 秒 | 10 | 1 次检索即复核 | 复杂方案、重要交付 |
+
+三档都会显式向模型下发 `reasoning_effort`，不再依赖厂商默认值；工具步数上限统一由设置项
+控制，避免「选了快速却仍跑满 150 步」。
 
 ### 📄 办公文档生产（Word / PPT / Excel / PDF）
 内置文档技能，可直接生成和编辑 Word、PowerPoint、Excel、PDF，支持 PDF 解析、
@@ -152,6 +175,15 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 🖼️ 产品预览
 
+### 60 秒看懂：从场景卡片到成品文档
+
+> 下面的演示通过仓库自带脚本 `ai-mate-mac/scripts/record-demo-gif.sh` 录制
+> （ffmpeg 屏幕录制 + 调色板两遍压缩），运行脚本即可复现并替换为你自己的演示。
+
+<p align="center">
+  <img src="./docs/assets/demo-scenario.gif" alt="AI Mate 场景模板演示：点击周报卡片到生成 Word/PDF" width="820" />
+</p>
+
 ### 首启模型服务引导
 零登录，配置一个 Provider 即可开始；内置主流厂商模板，连通性一键测试。
 
@@ -177,17 +209,17 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 📦 下载安装
 
-**👉 [点此下载最新版 v1.3.2](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
+**👉 [点此下载最新版 v1.4.0](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
 双击即用，无需注册、无需配置服务器。也可持续从 [全部 Release](https://github.com/WelliJohn/AI-Mate/releases) 获取历史版本。
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
-| `AI-Mate-1.3.2-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
-| `AI-Mate-1.3.2-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-Setup-1.3.0-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
-| `AI-Mate-Setup-1.3.0-arm64.exe` | Windows on ARM | ARM64 安装包 |
-| `AI-Mate-Portable-1.3.0-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-1.3.2-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `AI-Mate-1.4.0-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-1.4.0-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-Setup-1.4.0-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
+| `AI-Mate-Setup-1.4.0-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-1.4.0-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `AI-Mate-1.4.0-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
 | `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
 > macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如提示
