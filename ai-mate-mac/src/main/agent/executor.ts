@@ -24,10 +24,8 @@ import { executionProfile } from '../../shared/data'
 import { PermissionDeniedError, RuntimePermissionService, type PermissionPrompt } from '../services/runtime-permissions'
 import type { AnswerHoldControl } from './stream-message'
 
-const maxParallelReadOnlyCalls = 6
 const readOnlyTools = new Set(['list_files', 'read_file', 'search_files', 'extract_document', 'ocr_document', 'parse_pdf', 'batch_read_files', 'batch_extract_documents', 'web_fetch'])
 const retrievalTools = new Set(['list_files', 'read_file', 'search_files', 'extract_document', 'ocr_document', 'parse_pdf', 'batch_read_files', 'batch_extract_documents', 'web_fetch'])
-const retrievalVerifyThreshold = 2
 const schemaAjv = new Ajv2020({ allErrors: true, strict: false, validateFormats: false })
 const schemaValidators = new Map<string, ValidateFunction>()
 
@@ -425,7 +423,9 @@ export class ToolExecutor {
     const messages = [...initialMessages]
     const settings = this.store.getSettings()
     const profile = executionProfile(session.executionMode)
-    const maxSteps = profile.stepLimit(settings.maxSteps)
+    // 用户设置的步数上限即硬上限，不再按模式改写，避免“选了快速却仍跑满 150 步”。
+    const maxSteps = Math.max(1, Math.floor(settings.maxSteps))
+    const parallelLimit = profile.parallelToolCalls
     const knownTools = new Set(tools.map((tool) => tool.name))
     const toolDefinitions = new Map(tools.map((tool) => [tool.name, tool]))
     let previousSignature = ''
@@ -460,7 +460,7 @@ export class ToolExecutor {
         if (!recovered) throw new Error('模型多次返回空结果，请稍后重试，或在设置中切换模型 / 调整模型参数')
       }
       if (!completion.toolCalls.length) {
-        const needsVerification = retrievalCalls >= retrievalVerifyThreshold && step < Math.floor(maxSteps * 0.6) && !completenessChecked
+        const needsVerification = profile.retrievalVerifyThreshold > 0 && retrievalCalls >= profile.retrievalVerifyThreshold && step < Math.floor(maxSteps * 0.6) && !completenessChecked
         if (!needsVerification) return completion.content
         completenessChecked = true
         this.activity(session.id, runId, '正在核对信息完整性', 'running', agentId, '确认检索充分后给出最终答复')
@@ -502,12 +502,12 @@ export class ToolExecutor {
           batches.push([entry])
         } else {
           currentBatch.push(entry)
-          if (currentBatch.length >= maxParallelReadOnlyCalls) { batches.push(currentBatch); currentBatch = [] }
+          if (currentBatch.length >= parallelLimit) { batches.push(currentBatch); currentBatch = [] }
         }
       }
       if (currentBatch.length) batches.push(currentBatch)
       for (const batch of batches) {
-        const results = await mapWithConcurrency(batch, maxParallelReadOnlyCalls, (entry) => this.executeToolCall(session, runId, entry.call, signal, agentId, entry.repeated, knownTools))
+        const results = await mapWithConcurrency(batch, parallelLimit, (entry) => this.executeToolCall(session, runId, entry.call, signal, agentId, entry.repeated, knownTools))
         batch.forEach((entry, index) => {
           const result = results[index]
           if (retrievalTools.has(entry.call.name)) retrievalCalls += 1

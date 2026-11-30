@@ -331,7 +331,7 @@ export class ModelClient {
         messages,
         temperature: this.settings.temperature,
         max_tokens: this.settings.maxTokens,
-        ...(executionMode === 'thinking' ? {} : { reasoning_effort: profile.reasoningEffort }),
+        ...(profile.providerReasoningEffort ? { reasoning_effort: profile.providerReasoningEffort } : {}),
         ...(tools.length ? { tools: serializeTools(true), tool_choice: 'auto' } : {}),
         ...(json ? { response_format: { type: 'json_object' } } : {}),
         stream: Boolean(onStream),

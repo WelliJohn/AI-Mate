@@ -41,7 +41,7 @@ describe('OpenAI-compatible providers', () => {
   })
   it.each([
     ['fast', 'low'],
-    ['thinking', undefined],
+    ['thinking', 'medium'],
     ['max', 'high'],
   ] as const)('applies the %s execution mode to model reasoning', async (mode, effort) => {
     const fetchMock = vi.fn().mockResolvedValue(success())
@@ -117,23 +117,36 @@ describe('OpenAI-compatible providers', () => {
     for (const tool of LOCAL_TOOLS.filter((item) => item.strict)) assertSchema(toStrictJsonSchema(tool.inputSchema), tool.name)
   })
   it('retries with the original schema when a provider rejects strict mode', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(new Response('{"error":"strict unsupported"}', { status: 400 })).mockResolvedValueOnce(success())
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('{"error":"bad params"}', { status: 400 }))
+      .mockResolvedValueOnce(new Response('{"error":"strict unsupported"}', { status: 400 }))
+      .mockResolvedValueOnce(success())
     vi.stubGlobal('fetch', fetchMock)
     const pythonRun = LOCAL_TOOLS.find((tool) => tool.name === 'python_run')!
-    await new ModelClient(settings('deepseek'), 'secret').complete([{ role: 'user', content: '运行 Python' }], [pythonRun], undefined, false, 120000, undefined, 'thinking')
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await new ModelClient(settings('deepseek'), 'secret').complete([{ role: 'user', content: '运行 Python' }], [pythonRun], undefined, false, 120000, undefined, 'fast')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    // 第一次先移除 reasoning_effort，第二次再把 strict schema 降级为普通 schema。
     const secondBody = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body))
-    expect(secondBody.tools[0].function.strict).toBeUndefined()
-    expect(secondBody.tools[0].function.parameters.required).toEqual(['code'])
-    expect(secondBody.tools[0].function.parameters.properties.network.type).toBe('boolean')
+    expect(secondBody.reasoning_effort).toBeUndefined()
+    expect(secondBody.tools[0].function.strict).toBe(true)
+    const thirdBody = JSON.parse(String((fetchMock.mock.calls[2][1] as RequestInit).body))
+    expect(thirdBody.tools[0].function.strict).toBeUndefined()
+    expect(thirdBody.tools[0].function.parameters.required).toEqual(['code'])
+    expect(thirdBody.tools[0].function.parameters.properties.network.type).toBe('boolean')
   })
   it('retries JSON planning without response_format when a provider rejects it', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(new Response('{"error":"response_format unsupported"}', { status: 400 })).mockResolvedValueOnce(success('{"subtasks":[]}'))
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('{"error":"bad params"}', { status: 400 }))
+      .mockResolvedValueOnce(new Response('{"error":"response_format unsupported"}', { status: 400 }))
+      .mockResolvedValueOnce(success('{"subtasks":[]}'))
     vi.stubGlobal('fetch', fetchMock)
-    await new ModelClient(settings('volcengine-ark'), 'secret').complete([{ role: 'user', content: '拆解任务' }], [], undefined, true, 120000, undefined, 'thinking')
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await new ModelClient(settings('volcengine-ark'), 'secret').complete([{ role: 'user', content: '拆解任务' }], [], undefined, true, 120000, undefined, 'fast')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     const secondBody = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body))
-    expect(secondBody.response_format).toBeUndefined()
+    expect(secondBody.reasoning_effort).toBeUndefined()
+    expect(secondBody.response_format).toEqual({ type: 'json_object' })
+    const thirdBody = JSON.parse(String((fetchMock.mock.calls[2][1] as RequestInit).body))
+    expect(thirdBody.response_format).toBeUndefined()
   })
   it('reports authentication failures and successful validation through hooks', async () => {
     const onAuthFailure = vi.fn()

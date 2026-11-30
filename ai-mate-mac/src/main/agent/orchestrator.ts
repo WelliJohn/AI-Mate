@@ -18,6 +18,7 @@ import type { McpManager } from '../services/mcp'
 import { ToolExecutor } from './executor'
 import { StreamingMessage, type AnswerHoldControl } from './stream-message'
 import { runTeam } from './team-runner'
+import { trimHistory } from './history'
 import { extractDocumentText } from '../tools/extract'
 import { DOCUMENT_CONTENT_RULES, executionProfile, USER_FACING_OUTPUT_RULES, DELIVERY_POLICY, AUTONOMY_AND_COMPLETENESS, WORKSPACE_CLARIFICATION_POLICY, STRUCTURED_DELIVERY_RULES } from '../../shared/data'
 import { ensureDailyWorkspace, dailyFolderName } from '../services/daily-workspace'
@@ -225,7 +226,9 @@ export class AgentOrchestrator {
   }
 
   private history(session: Session): ModelMessage[] {
-    return session.messages.slice(-executionProfile(session.executionMode).historyLimit).filter((message) => message.status !== 'failed').map((message) => ({ role: message.role === 'user' ? 'user' : 'assistant', content: message.content }))
+    const profile = executionProfile(session.executionMode)
+    const usable = session.messages.filter((message) => message.status !== 'failed')
+    return trimHistory(usable, profile.historyLimit, profile.historyTokenBudget).map((message) => ({ role: message.role === 'user' ? 'user' : 'assistant', content: message.content }))
   }
 
   private async runChat(session: Session, input: string, runId: string, signal: AbortSignal, onUsage: ModelUsageHandler): Promise<Message> {

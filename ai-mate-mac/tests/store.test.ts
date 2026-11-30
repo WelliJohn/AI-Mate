@@ -93,12 +93,8 @@ describe('local persistence', () => {
     store.updateSession(session.id, (current) => { current.executionMode = 'max' })
     store.flush()
     expect(new Store(root).getSession(session.id).executionMode).toBe('max')
-    expect(EXECUTION_MODE_PROFILES.fast.stepLimit(40)).toBe(40)
-    expect(EXECUTION_MODE_PROFILES.thinking.stepLimit(40)).toBe(40)
-    expect(EXECUTION_MODE_PROFILES.max.stepLimit(40)).toBe(40)
-    expect(EXECUTION_MODE_PROFILES.fast.stepLimit(100)).toBe(100)
-    expect(EXECUTION_MODE_PROFILES.thinking.stepLimit(100)).toBe(100)
-    expect(EXECUTION_MODE_PROFILES.max.stepLimit(100)).toBe(100)
+    // 步数上限已从模式 profile 移到用户设置，模式不再改写它。
+    expect(store.getSettings().maxSteps).toBeGreaterThan(0)
   })
   it('applies workflow-scoped skill composition without changing global switches', async () => {
     const store = new Store(root)
@@ -460,7 +456,8 @@ describe('local persistence', () => {
     const executor = new ToolExecutor(store, new McpManager(), () => model, () => undefined)
     const result = await executor.run(session, 'run', [], LOCAL_TOOLS.filter((tool) => tool.name === 'read_file'), new AbortController().signal)
     expect(result).toBe('已根据现有结果总结')
-    expect(EXECUTION_MODE_PROFILES[mode].stepLimit(configuredSteps)).toBe(expectedSteps)
+    // 步数上限由设置项直接决定，三档模式不再缩放。
+    expect(store.getSettings().maxSteps).toBe(configuredSteps)
     expect(calls).toBe(expectedSteps + 1)
   })
   it('retains intermediate files at the step limit and cleans them after later completion', async () => {

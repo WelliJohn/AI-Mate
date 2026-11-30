@@ -98,13 +98,16 @@ describe('ModelClient transient retry', () => {
   })
 
   it('does not treat a 400 business error as a transport retry', async () => {
-    // thinking 模式不带 reasoning_effort，纯 400 不会触发参数降级，验证它也绝不进入传输层重试。
+    // 均衡模式现在会显式下发 reasoning_effort，400 时只做一次参数降级重试，
+    // 降级后仍失败必须按业务错误抛出，绝不进入传输层退避重试。
     const fetchMock = vi.fn().mockResolvedValue(new Response('bad request', { status: 400 }))
     vi.stubGlobal('fetch', fetchMock)
     await expect(new ModelClient(provider(), 'secret').complete(
       [{ role: 'user', content: 'hi' }], [], undefined, false, 120000, undefined, 'thinking',
     )).rejects.toThrow(/400/)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const secondBody = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body))
+    expect(secondBody.reasoning_effort).toBeUndefined()
     expect(isRetryableModelError(new Error('模型服务返回 400：bad request'))).toBe(false)
   })
 

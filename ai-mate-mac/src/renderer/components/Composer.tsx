@@ -10,11 +10,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CircleStop, FileText, LoaderCircle, Paperclip, Send, ShieldAlert, ShieldCheck, Sparkles, X, Zap } from 'lucide-react'
 import type { AgentMode, Attachment, ExecutionMode, PermissionMode, ProviderProfile, SkillDefinition } from '@shared/types'
-import { EXECUTION_MODE_PROFILES } from '@shared/data'
+import { EXECUTION_MODES, EXECUTION_MODE_PROFILES } from '@shared/data'
 import ModelSwitcher from './ModelSwitcher'
 
 const modeDescriptions: Record<AgentMode, string> = { chat: '你的 AI 办公助手', agent: '你的 AI 办公助手', team: 'AI 团队共同完成复杂任务' }
-const executionModes = Object.entries(EXECUTION_MODE_PROFILES) as Array<[ExecutionMode, (typeof EXECUTION_MODE_PROFILES)[ExecutionMode]]>
+const executionModes = EXECUTION_MODES.map((id) => [id, EXECUTION_MODE_PROFILES[id]] as const)
 interface ComposerState { draft: string; attachments: Attachment[]; skill: SkillDefinition | null }
 const emptyState: ComposerState = { draft: '', attachments: [], skill: null }
 const stateCache = new Map<string, ComposerState>()
@@ -98,7 +98,11 @@ export default function Composer({ sessionId, mode, executionMode, permissionMod
   useEffect(() => {
     const listener = () => textareaRef.current?.focus()
     const suggestion = (event: Event) => {
-      updateState(sessionId, (current) => ({ ...current, draft: (event as CustomEvent<string>).detail }))
+      const detail = (event as CustomEvent<string | { prompt: string; executionMode?: ExecutionMode }>).detail
+      const prompt = typeof detail === 'string' ? detail : detail.prompt
+      const executionMode = typeof detail === 'string' ? undefined : detail.executionMode
+      updateState(sessionId, (current) => ({ ...current, draft: prompt }))
+      if (executionMode) onExecutionModeChange(executionMode)
       textareaRef.current?.focus()
     }
     const dropped = (event: Event) => {
@@ -126,7 +130,7 @@ export default function Composer({ sessionId, mode, executionMode, permissionMod
       window.removeEventListener('composer-attachments', dropped)
       window.removeEventListener('composer-select-files', chooseFiles)
     }
-  }, [notify, selectFiles, sessionId, updateState])
+  }, [notify, selectFiles, sessionId, updateState, onExecutionModeChange])
   const handleDraftChange = (value: string) => {
     const selectedId = value.match(/(?:^|\s)\/([a-z0-9][a-z0-9-_]{1,80})(?=\s|$)/i)?.[1]
     const selectedSkill = selectedId ? installedSkills.find((item) => item.id === selectedId) || null : null
@@ -203,7 +207,7 @@ export default function Composer({ sessionId, mode, executionMode, permissionMod
       {slash.open && slashMatches.length > 0 && <div className="slash-menu" role="listbox">{slashMatches.map((item, index) => <button key={item.id} role="option" aria-selected={index === slash.index} className={`slash-option ${index === slash.index ? 'active' : ''} ${item.enabled ? '' : 'disabled-skill'}`} onMouseEnter={() => setSlash((current) => ({ ...current, index }))} onMouseDown={(event) => { event.preventDefault(); chooseSkill(item) }}><span className="slash-cmd">/{item.id}</span><span className="slash-desc">{item.name} · {item.description}</span>{!item.enabled && <span className="slash-off-tag">未启用</span>}</button>)}</div>}
       <textarea ref={textareaRef} value={draft} onChange={(event) => handleDraftChange(event.target.value)} onKeyDown={handleKeyDown} placeholder={running ? '任务正在执行，可点击右侧按钮停止…' : mode === 'team' ? '描述复杂目标或上传资料，交给专业团队协作…' : '输入任务或上传文件，输入 / 可指定技能，Enter 发送…'} disabled={running} rows={3} />
     </div>
-    <div className="execution-mode-row"><div className="execution-mode-picker" role="group" aria-label="执行模式">{executionModes.map(([id, profile]) => <button type="button" key={id} disabled={running} aria-pressed={executionMode === id} className={executionMode === id ? 'active' : ''} title={`${profile.name}：${profile.description}`} onClick={() => onExecutionModeChange(id)}>{profile.name}</button>)}</div><span className="execution-mode-description">{EXECUTION_MODE_PROFILES[executionMode].description}</span></div>
+    <div className="execution-mode-row"><div className="execution-mode-picker" role="group" aria-label="执行模式">{executionModes.map(([id, profile]) => <button type="button" key={id} disabled={running} aria-pressed={executionMode === id} className={executionMode === id ? 'active' : ''} title={`${profile.name}（${profile.englishName}）：${profile.description}\n${profile.tradeoff}`} onClick={() => onExecutionModeChange(id)}><span className="execution-mode-name">{profile.name}</span><span className="execution-mode-tag">{profile.summary}</span></button>)}</div><span className="execution-mode-description">{EXECUTION_MODE_PROFILES[executionMode].tradeoff}</span></div>
     <div className="composer-footer"><div><button className="attach-button" disabled={running || uploading} title="上传文件到当前工作区（单个最大 25MB）" onClick={() => void selectFiles()}>{uploading ? <LoaderCircle size={15} className="spin" /> : <Paperclip size={15} />}<span>{uploading ? '上传中' : '附件'}</span></button><button className={`composer-permission-button ${permissionMode === 'full' ? 'full-access' : ''}`} disabled={running} title={permissionMode === 'full' ? '完全访问已开启，点击恢复默认询问授权' : '默认询问授权；点击开启完全访问模式'} onClick={onPermissionModeChange}>{permissionMode === 'full' ? <ShieldAlert size={14} /> : <ShieldCheck size={14} />}<span>{permissionMode === 'full' ? '完全访问' : '询问授权'}</span></button><span className="composer-mode"><Sparkles size={13} />{modeDescriptions[mode]}</span></div><div className="composer-send-actions"><ModelSwitcher providers={providers} current={currentModel} running={running} onChange={onModelChange} onOpenSettings={() => { setSlash((current) => ({ ...current, open: false })); onOpenModelSettings() }} notify={notify} />{running ? <button className="stop-button" onClick={() => void window.desktop.cancelRun(sessionId)}><CircleStop size={16} />停止</button> : <button className="send-button" aria-label="发送" disabled={(!draft.trim() && !attachments.length) || sending || uploading} onClick={() => void send()}><Send size={17} /></button>}</div></div>
   </div><p className="composer-hint"><Zap size={12} />支持文档、表格与图片 · Enter 发送，Shift + Enter 换行 · 输入 / 使用技能</p></div>
 }

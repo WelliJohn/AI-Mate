@@ -10,7 +10,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { ArrowDown, BarChart3, Bot, BookmarkPlus, Bug, Check, ChevronDown, CircleAlert, Clock3, Copy, FileSpreadsheet, FileText, FolderOpen, LoaderCircle, Paperclip, Pencil, Plus, Presentation, RefreshCw, Search, ShieldAlert, Sparkles, SquareArrowOutUpRight, Trash2, Users, Volume2, VolumeX, Zap } from 'lucide-react'
-import type { Activity, AgentDefinition, AgentMode, Attachment, Message, ProviderProfile, Session, SkillDefinition, Subtask } from '@shared/types'
+import type { TemplateOutput } from '@shared/templates'
+import { templatesForMode, templatePrompt } from '@shared/templates'
+import type { Activity, AgentDefinition, AgentMode, Attachment, ExecutionMode, Message, ProviderProfile, Session, SkillDefinition, Subtask } from '@shared/types'
+import { EXECUTION_MODE_PROFILES } from '@shared/data'
 import { AgentAvatar } from './ui'
 import { MessageContent } from './MessageContent'
 import TaskSteps from './TaskSteps'
@@ -44,32 +47,8 @@ const modes: Array<{ id: AgentMode; name: string; description: string; icon: typ
   { id: 'agent', name: '智能办公', description: '由一个 AI 助手完成日常问答与办公任务', icon: Zap },
   { id: 'team', name: '团队协作', description: '由多位 AI 专家共同完成复杂任务', icon: Users },
 ]
-const suggestions: Array<{ icon: typeof Bot; category: string; title: string; description: string; prompt: string; color: string }> = [
-  {
-    icon: FileText,
-    category: '文档创作',
-    title: '做一份专业工作周报',
-    description: '汇总进展、数据与计划，交付 Word 和 PDF',
-    prompt: '请根据当前工作区的资料，生成一份包含本周进展、关键数据、风险和下周计划的 Word 和 PDF 周报。',
-    color: 'purple',
-  },
-  {
-    icon: BarChart3,
-    category: '数据分析',
-    title: '从表格里发现业务机会',
-    description: '分析趋势与异常，生成清晰的 Excel 报告',
-    prompt: '请分析当前工作区中的业务数据，提炼关键趋势和异常，并生成 Excel 分析报告。',
-    color: 'blue',
-  },
-  {
-    icon: Presentation,
-    category: '演示制作',
-    title: '把资料变成专业 PPT',
-    description: '自动梳理结构与设计版式，生成可编辑演示稿',
-    prompt: '请阅读当前工作区的资料，提炼核心内容并制作一份结构清晰、设计专业、可继续编辑的 PPT 演示稿。',
-    color: 'amber',
-  },
-]
+const modeIcons: Record<TemplateOutput, typeof Bot> = { chat: Sparkles, docx: FileText, pdf: FileText, pptx: Presentation, xlsx: BarChart3 }
+const outputLabels: Record<TemplateOutput, string> = { chat: '文字回答', docx: 'Word', pdf: 'PDF', pptx: 'PPT', xlsx: 'Excel' }
 
 export default function Workbench({ sessions, activeId, agents, activities, subtasks, onSelect, onCreate, onDelete, onUpdate, onSend, onRegenerate, onOpenWorkspace, onSaveWorkflow, notify, debugLogging, skills, providers, currentModel, onModelChange, onOpenModelSettings }: Props) {
   const active = sessions.find((session) => session.id === activeId) || null
@@ -190,7 +169,7 @@ export default function Workbench({ sessions, activeId, agents, activities, subt
   const hasDraggedFiles = (event: DragEvent) => Array.from(event.dataTransfer.types).includes('Files')
   return <div className="workbench">
     <aside className="session-panel"><div className="session-panel-heading"><span>我的任务</span><button className="icon-button" aria-label="新建任务" title="新建任务" onClick={() => void onCreate()}><Plus size={17} /></button></div><div className="session-search"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索任务" /></div><div className="session-list">{filtered.length === 0 && <div className="session-empty"><Search size={20} /><strong>{query ? '没有找到相关任务' : '还没有办公任务'}</strong><span>{query ? '换个关键词试试' : '点击上方 +，开始第一项任务'}</span></div>}{filtered.map((session) => <button key={session.id} className={`session-item ${activeId === session.id ? 'active' : ''}`} onClick={() => onSelect(session.id)}><div className="session-item-top"><span className={`session-mode mode-${session.mode}`}>{modes.find((mode) => mode.id === session.mode)?.name}</span><time>{formatTime(session.updatedAt)}</time></div><strong>{session.title}</strong><div className="session-item-bottom"><span className={`run-state state-${session.status}`}>{session.status === 'running' || session.status === 'planning' ? <LoaderCircle className="spin" size={11} /> : session.status === 'completed' ? <Check size={11} /> : <Clock3 size={11} />}{statusName(session.status)}</span>{activeId === session.id && <span className="session-delete" onClick={(event) => { event.stopPropagation(); if (window.confirm('确定删除这个会话吗？工作区文件不会删除。')) void onDelete(session.id) }}><Trash2 size={13} /></span>}</div></button>)}</div><div className="local-data-note"><span className="status-dot" /><div>工作文件保存在本机<small>仅在你授权的目录中处理</small></div></div></aside>
-    {active ? <><main className="chat-panel" onDragEnter={(event) => { if (hasDraggedFiles(event)) { event.preventDefault(); dragDepth.current += 1; setDragging(true) } }} onDragOver={(event) => { if (hasDraggedFiles(event)) { event.preventDefault(); event.dataTransfer.dropEffect = running ? 'none' : 'copy' } }} onDragLeave={(event) => { if (hasDraggedFiles(event)) { dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false) } }} onDrop={(event) => void dropFiles(event)}>{dragging && <div className="chat-drop-overlay"><FolderOpen size={30} /><strong>{running ? '任务运行中，完成后可添加文件' : '松开鼠标，将文件添加到当前对话'}</strong><span>单个文件最大 25MB，最多 10 个文件</span></div>}<header className="chat-header"><div><h2>{active.title}</h2><div className="workspace-controls"><button className="workspace-button" title="在工作区文件中打开此目录" onClick={() => onOpenWorkspace(active.workspace)}><FolderOpen size={13} /><span>{active.workspace}</span></button><button className="workspace-edit" title="修改此对话的工作文件夹" onClick={() => void changeWorkspace()}><Pencil size={11} />修改<ChevronDown size={11} /></button></div></div><button className="icon-button" title="保存为工作流" disabled={!active.messages.some((message) => message.role === 'user')} onClick={() => void onSaveWorkflow(active)}><BookmarkPlus size={17} /></button></header><div className="mode-switcher">{modes.map((mode) => { const Icon = mode.icon; return <button key={mode.id} disabled={running} className={active.mode === mode.id ? 'active' : ''} onClick={() => void onUpdate(active.id, { mode: mode.id })} title={mode.description}><Icon size={14} />{mode.name}</button> })}</div>{fullAccess && <div className="full-access-notice"><ShieldAlert size={14} /><span>完全访问已开启，请谨慎授权可信任务；敏感资源仍默认拒绝。结束或切换会话后自动恢复默认询问模式。</span></div>}<div className="messages" ref={messagesRef} onScroll={handleMessagesScroll}>{active.messages.length === 0 ? <Welcome mode={active.mode} /> : <div className="message-list">{turns.map((turn, index) => <div className="conversation-turn" key={turn.user?.id || turn.responses[0]?.id || index}>{turn.user && <UserMessage message={turn.user} />}{(turn.responses.length > 0 || (index === turns.length - 1 && running)) && <ResponseGroup notify={notify} userMessageId={turn.user?.id} onRegenerate={(messageId) => onRegenerate(active.id, messageId)} speakingMessageId={speakingMessageId} onSpeak={speak} messages={turn.responses} agents={agents} activities={index === turns.length - 1 ? currentActivities : []} subtasks={index === turns.length - 1 ? currentSubtasks : []} startedAt={turn.user?.createdAt || turn.responses[0]?.createdAt || Date.now()} running={index === turns.length - 1 && Boolean(running)} onCopy={(content) => { void navigator.clipboard.writeText(content); notify('内容已复制') }} />}</div>)}</div>}</div>{running && <div className="live-step" role="status" aria-live="polite"><LoaderCircle size={14} className="spin" /><span>{currentStepLabel}</span></div>}<Composer skills={skills} providers={providers} currentModel={currentModel} onModelChange={onModelChange} onOpenModelSettings={onOpenModelSettings} executionMode={active.executionMode} permissionMode={fullAccess ? 'full' : 'ask'} onPermissionModeChange={() => void togglePermissionMode()} onExecutionModeChange={(executionMode) => void onUpdate(active.id, { executionMode })} sessionId={active.id} mode={active.mode} running={Boolean(running)} onSend={onSend} notify={notify} />{showJump && <button className="jump-latest" onClick={jumpToLatest}><ArrowDown size={14} />回到最新</button>}</main>{debugLogging && <DebugPanel logs={debugLogs} />}</> : <main className="no-session"><div><span className="no-session-symbol"><Sparkles size={28} /></span><span className="welcome-kicker">AI MATE 智能办公</span><h2>开始你的下一个工作成果</h2><p>新建任务后，可以上传资料、选择场景，或直接描述你的目标。</p><button className="primary-button" onClick={() => void onCreate()}><Plus size={16} />新建任务</button></div></main>}
+    {active ? <><main className="chat-panel" onDragEnter={(event) => { if (hasDraggedFiles(event)) { event.preventDefault(); dragDepth.current += 1; setDragging(true) } }} onDragOver={(event) => { if (hasDraggedFiles(event)) { event.preventDefault(); event.dataTransfer.dropEffect = running ? 'none' : 'copy' } }} onDragLeave={(event) => { if (hasDraggedFiles(event)) { dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false) } }} onDrop={(event) => void dropFiles(event)}>{dragging && <div className="chat-drop-overlay"><FolderOpen size={30} /><strong>{running ? '任务运行中，完成后可添加文件' : '松开鼠标，将文件添加到当前对话'}</strong><span>单个文件最大 25MB，最多 10 个文件</span></div>}<header className="chat-header"><div><h2>{active.title}</h2><div className="workspace-controls"><button className="workspace-button" title="在工作区文件中打开此目录" onClick={() => onOpenWorkspace(active.workspace)}><FolderOpen size={13} /><span>{active.workspace}</span></button><button className="workspace-edit" title="修改此对话的工作文件夹" onClick={() => void changeWorkspace()}><Pencil size={11} />修改<ChevronDown size={11} /></button></div></div><button className="icon-button" title="保存为工作流" disabled={!active.messages.some((message) => message.role === 'user')} onClick={() => void onSaveWorkflow(active)}><BookmarkPlus size={17} /></button></header><div className="mode-switcher">{modes.map((mode) => { const Icon = mode.icon; return <button key={mode.id} disabled={running} className={active.mode === mode.id ? 'active' : ''} onClick={() => void onUpdate(active.id, { mode: mode.id })} title={mode.description}><Icon size={14} />{mode.name}</button> })}</div>{fullAccess && <div className="full-access-notice"><ShieldAlert size={14} /><span>完全访问已开启，请谨慎授权可信任务；敏感资源仍默认拒绝。结束或切换会话后自动恢复默认询问模式。</span></div>}<div className="messages" ref={messagesRef} onScroll={handleMessagesScroll}>{active.messages.length === 0 ? <Welcome mode={active.mode} workspace={active.workspace} /> : <div className="message-list">{turns.map((turn, index) => <div className="conversation-turn" key={turn.user?.id || turn.responses[0]?.id || index}>{turn.user && <UserMessage message={turn.user} />}{(turn.responses.length > 0 || (index === turns.length - 1 && running)) && <ResponseGroup notify={notify} userMessageId={turn.user?.id} onRegenerate={(messageId) => onRegenerate(active.id, messageId)} speakingMessageId={speakingMessageId} onSpeak={speak} messages={turn.responses} agents={agents} activities={index === turns.length - 1 ? currentActivities : []} subtasks={index === turns.length - 1 ? currentSubtasks : []} startedAt={turn.user?.createdAt || turn.responses[0]?.createdAt || Date.now()} running={index === turns.length - 1 && Boolean(running)} onCopy={(content) => { void navigator.clipboard.writeText(content); notify('内容已复制') }} />}</div>)}</div>}</div>{running && <div className="live-step" role="status" aria-live="polite"><LoaderCircle size={14} className="spin" /><span>{currentStepLabel}</span></div>}<Composer skills={skills} providers={providers} currentModel={currentModel} onModelChange={onModelChange} onOpenModelSettings={onOpenModelSettings} executionMode={active.executionMode} permissionMode={fullAccess ? 'full' : 'ask'} onPermissionModeChange={() => void togglePermissionMode()} onExecutionModeChange={(executionMode) => void onUpdate(active.id, { executionMode })} sessionId={active.id} mode={active.mode} running={Boolean(running)} onSend={onSend} notify={notify} />{showJump && <button className="jump-latest" onClick={jumpToLatest}><ArrowDown size={14} />回到最新</button>}</main>{debugLogging && <DebugPanel logs={debugLogs} />}</> : <main className="no-session"><div><span className="no-session-symbol"><Sparkles size={28} /></span><span className="welcome-kicker">AI MATE 智能办公</span><h2>开始你的下一个工作成果</h2><p>新建任务后，可以上传资料、选择场景，或直接描述你的目标。</p><button className="primary-button" onClick={() => void onCreate()}><Plus size={16} />新建任务</button></div></main>}
   </div>
 }
 
@@ -206,22 +185,26 @@ function DebugPanel({ logs }: { logs: Activity[] }) {
   }) : <div className="debug-log-empty"><Bug size={24} /><p>暂无调试日志</p><span>执行对话后，这里会显示相关日志。</span></div>}</div></aside>
 }
 
-function Welcome({ mode }: { mode: AgentMode }) {
-  const fillPrompt = (prompt: string) => window.dispatchEvent(new CustomEvent('composer-suggestion', { detail: prompt }))
+function Welcome({ mode, workspace }: { mode: AgentMode; workspace?: string }) {
+  const fillPrompt = (prompt: string, executionMode?: ExecutionMode) => window.dispatchEvent(new CustomEvent('composer-suggestion', { detail: { prompt, executionMode } }))
   const selectFiles = () => window.dispatchEvent(new CustomEvent('composer-select-files'))
+  const templates = templatesForMode(mode)
   return <div className="welcome">
     <div className="welcome-heading">
       <h1>今天，从哪项工作开始？</h1>
-      <p>{mode === 'team' ? '说清目标，AI 团队会共同推进复杂任务。也可以先从一个常用场景开始。' : '描述你的目标，或上传工作资料。文档、分析、演示和更多任务，都可以从这里开始。'}</p>
+      <p>{mode === 'team' ? '说清目标，AI 团队会共同推进复杂任务。也可以先从一个常用场景开始。' : '挑一个场景直接开始，或描述你的目标、上传工作资料。文档、分析、演示都可以从这里开始。'}</p>
     </div>
     <div className="suggestion-grid" aria-label="常用办公场景">
-      {suggestions.map((suggestion) => {
-        const Icon = suggestion.icon
-        const open = () => fillPrompt(suggestion.prompt)
-        return <button className={`suggestion-card ${suggestion.color}`} key={suggestion.title} onClick={open} title="点击填入任务，可在发送前修改">
-          <span className={`suggestion-icon ${suggestion.color}`}><Icon size={20} /></span>
-          <span className="suggestion-copy"><small>{suggestion.category}</small><strong>{suggestion.title}</strong><span>{suggestion.description}</span></span>
-          <SquareArrowOutUpRight className="suggestion-arrow" size={15} />
+      {templates.map((template) => {
+        const Icon = modeIcons[template.output]
+        return <button className={`suggestion-card ${template.color}`} key={template.id} onClick={() => fillPrompt(templatePrompt(template, workspace), template.executionMode)} title={`点击填入任务后可直接发送；默认使用「${EXECUTION_MODE_PROFILES[template.executionMode].name}」模式`}>
+          <span className={`suggestion-icon ${template.color}`}><Icon size={20} /></span>
+          <span className="suggestion-copy">
+            <small>{template.category}</small>
+            <strong>{template.title}</strong>
+            <span>{template.description}</span>
+          </span>
+          <span className={`suggestion-output ${template.color}`}><SquareArrowOutUpRight size={11} />{outputLabels[template.output]}</span>
         </button>
       })}
     </div>
