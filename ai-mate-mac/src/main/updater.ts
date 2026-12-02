@@ -10,6 +10,7 @@
 import { autoUpdater, type UpdateCheckResult } from 'electron-updater'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import type { UpdateState } from '../shared/types'
+import { portableUpdateNotice } from './services/update-policy'
 
 // 应用内更新状态，渲染层通过 IPC 订阅。
 export type { UpdateState }
@@ -55,6 +56,9 @@ export function registerUpdater(getWindow: () => BrowserWindow | null): void {
     if (!isPackaged()) {
       return { status: 'not-available', message: '开发环境不检查更新' }
     }
+    // Windows 绿色版无法就地升级：直接返回明确指引，避免下载后安装失败。
+    const portableNotice = portableUpdateNotice()
+    if (portableNotice) return { status: 'not-available', message: portableNotice }
     try {
       const result: UpdateCheckResult | null = await autoUpdater.checkForUpdates()
       if (!result) return { ...state }
@@ -68,6 +72,8 @@ export function registerUpdater(getWindow: () => BrowserWindow | null): void {
 
   ipcMain.handle('app:download-update', async (): Promise<UpdateState> => {
     if (!isPackaged()) return { ...state }
+    const portableNotice = portableUpdateNotice()
+    if (portableNotice) return { status: 'not-available', message: portableNotice }
     try {
       await autoUpdater.downloadUpdate()
     } catch (error) {
@@ -78,13 +84,16 @@ export function registerUpdater(getWindow: () => BrowserWindow | null): void {
   })
 
   ipcMain.handle('app:quit-and-install', (): void => {
-    if (isPackaged()) autoUpdater.quitAndInstall()
+    if (!isPackaged()) return
+    if (portableUpdateNotice()) return
+    autoUpdater.quitAndInstall()
   })
 }
 
 // 启动后静默探测一次（仅检测、不下载、不弹窗，结果留在状态里供设置页展示）。
 export function silentlyCheckForUpdates(): void {
   if (!isPackaged()) return
+  if (portableUpdateNotice()) return
   autoUpdater.checkForUpdates().catch(() => {
     // 离线或网络受限环境静默失败，不打扰用户。
   })

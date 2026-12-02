@@ -45,6 +45,12 @@ app.setName('AI Mate')
 if (process.platform === 'win32') app.setAppUserModelId('com.aimate.app')
 const isMac = process.platform === 'darwin'
 
+/** Windows/Linux 窗口与任务栏图标；打包后在 resources/icon.png，开发态在项目 resources/。 */
+function windowIconPath(): string | undefined {
+  const candidate = path.join(process.resourcesPath || path.resolve(__dirname, '../../resources'), 'icon.png')
+  return fs.existsSync(candidate) ? candidate : undefined
+}
+
 function createWindow(): void {
   // 根据屏幕可用区域自适应初始尺寸，并兼容 13" 小屏与 Windows 平台。
   const primary = screen.getPrimaryDisplay().workAreaSize
@@ -64,7 +70,7 @@ function createWindow(): void {
     // macOS 使用内嵌红绿灯；Windows/Linux 回退到系统标题栏，避免无窗口控件。
     ...(isMac
       ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 18, y: 18 } }
-      : { titleBarStyle: 'default' as const }),
+      : { titleBarStyle: 'default' as const, icon: windowIconPath() }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -274,18 +280,51 @@ app.whenReady().then(async () => {
     ]
     Menu.setApplicationMenu(Menu.buildFromTemplate(macTemplate))
   } else {
+    // Windows 的 role 菜单项默认使用 Chromium 的英文文案（Undo / Cut / Zoom In…），
+    // 与 mac 由系统本地化的中文菜单不一致；这里显式给出中文标签与快捷键，
+    // 保证两个平台看到的菜单名称、加速键完全对齐。
     const winTemplate: Electron.MenuItemConstructorOptions[] = [
       {
         label: '文件',
         submenu: [
           { label: '新建任务', accelerator: 'Ctrl+N', click: () => mainWindow?.webContents.send('menu:new-task') },
           { type: 'separator' },
-          { role: 'quit', label: '退出' },
+          { label: '退出', accelerator: 'Alt+F4', click: () => app.quit() },
         ],
       },
-      { role: 'editMenu', label: '编辑' },
-      { role: 'viewMenu', label: '视图' },
-      { role: 'windowMenu', label: '窗口' },
+      {
+        label: '编辑',
+        submenu: [
+          { label: '撤销', role: 'undo', accelerator: 'Ctrl+Z' },
+          { label: '重做', role: 'redo', accelerator: 'Ctrl+Y' },
+          { type: 'separator' },
+          { label: '剪切', role: 'cut', accelerator: 'Ctrl+X' },
+          { label: '复制', role: 'copy', accelerator: 'Ctrl+C' },
+          { label: '粘贴', role: 'paste', accelerator: 'Ctrl+V' },
+          { label: '全选', role: 'selectAll', accelerator: 'Ctrl+A' },
+        ],
+      },
+      {
+        label: '视图',
+        submenu: [
+          { label: '重新加载', role: 'reload', accelerator: 'Ctrl+R' },
+          { label: '强制重新加载', role: 'forceReload', accelerator: 'Ctrl+Shift+R' },
+          { label: '开发者工具', role: 'toggleDevTools', accelerator: 'F12' },
+          { type: 'separator' },
+          { label: '实际大小', role: 'resetZoom', accelerator: 'Ctrl+0' },
+          { label: '放大', role: 'zoomIn', accelerator: 'Ctrl+Plus' },
+          { label: '缩小', role: 'zoomOut', accelerator: 'Ctrl+-' },
+          { type: 'separator' },
+          { label: '全屏', role: 'togglefullscreen', accelerator: 'F11' },
+        ],
+      },
+      {
+        label: '窗口',
+        submenu: [
+          { label: '最小化', role: 'minimize' },
+          { label: '关闭窗口', role: 'close', accelerator: 'Ctrl+W' },
+        ],
+      },
       {
         label: '帮助',
         submenu: [

@@ -13,6 +13,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import JSZip from 'jszip'
 import { createWorkspaceTemporaryDirectory } from '../services/workspace-temp'
+import { powerShellPath, writePowerShellScript } from './powershell'
 
 const execFileAsync = promisify(execFile)
 
@@ -93,9 +94,8 @@ async function extractViaWordCom(target: string, workspace: string): Promise<str
   try {
     const outputTxt = path.join(temporary, 'extracted.txt')
     const scriptPath = path.join(temporary, 'extract.ps1')
-    await fs.promises.writeFile(scriptPath, buildWordComExtractScript(target, outputTxt), 'utf8')
-    const systemRoot = process.env.SystemRoot || 'C:\\Windows'
-    const powershell = path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    await writePowerShellScript(scriptPath, buildWordComExtractScript(target, outputTxt))
+    const powershell = powerShellPath()
     try {
       await execFileAsync(powershell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
         timeout: 60000,

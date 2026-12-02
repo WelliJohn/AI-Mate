@@ -14,13 +14,9 @@ import { promisify } from 'node:util'
 import type { OcrOptions } from './types'
 import { createWorkspaceTemporaryDirectory } from '../services/workspace-temp'
 import { buildWindowsOcrScript } from './windows-ocr-ps'
+import { powerShellPath, writePowerShellScript } from './powershell'
 
 const execFileAsync = promisify(execFile)
-
-function powerShellPath(): string {
-  const systemRoot = process.env.SystemRoot || 'C:\\Windows'
-  return path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
-}
 
 /**
  * 在 Windows 上执行内置 WinRT OCR。
@@ -31,7 +27,7 @@ export async function runWindowsOcr(options: OcrOptions): Promise<string> {
   const temporary = await createWorkspaceTemporaryDirectory(options.workspace, 'ocr-')
   try {
     const scriptPath = path.join(temporary, 'ocr.ps1')
-    await fs.promises.writeFile(scriptPath, buildWindowsOcrScript(options.target, options.pages), 'utf8')
+    await writePowerShellScript(scriptPath, buildWindowsOcrScript(options.target, options.pages))
     const { stdout } = await execFileAsync(
       powerShellPath(),
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],

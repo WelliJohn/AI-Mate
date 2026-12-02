@@ -14,6 +14,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { Jimp } from 'jimp'
 import { createWorkspaceTemporaryDirectory } from '../services/workspace-temp'
+import { powerShellPath, writePowerShellScript } from './powershell'
 
 const execFileAsync = promisify(execFile)
 
@@ -81,9 +82,8 @@ async function wicDecodeToPng(inputPath: string): Promise<string> {
     '  try { $encoder.Save($out) } finally { $out.Dispose() }',
     '} finally { $stream.Dispose() }',
   ].join(os.EOL) + os.EOL
-  await fs.promises.writeFile(scriptPath, script, 'utf8')
-  const systemRoot = process.env.SystemRoot || 'C:\\Windows'
-  const powershell = path.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+  await writePowerShellScript(scriptPath, script)
+  const powershell = powerShellPath()
   try {
     await execFileAsync(powershell, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
       timeout: 60000,

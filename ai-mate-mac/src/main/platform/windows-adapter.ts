@@ -89,6 +89,9 @@ export class WindowsAdapter implements PlatformAdapter {
       `${programData}\\chocolatey\\bin`,
       `${programFiles}\\Git\\cmd`,
       `${programFiles}\\Git\\bin`,
+      // 用户级 Git 安装（Git for Windows 默认允许装到 LOCALAPPDATA\Programs\Git）。
+      localAppData ? `${localAppData}\\Programs\\Git\\cmd` : '',
+      localAppData ? `${localAppData}\\Programs\\Git\\bin` : '',
       // Python 安装根（python.exe 实际在其下 Python3xx 子目录，由 findSystemPython 递归探测）。
       localAppData ? `${localAppData}\\Programs\\Python` : '',
       `${programFiles}\\Python311`,

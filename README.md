@@ -94,8 +94,13 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 ---
 
-## 📣 最近更新（v1.5.1）
+## 📣 最近更新（v1.5.2）
 
+- 🪟 **Windows 与 macOS 深度对齐**：中文应用菜单、窗口/任务栏图标、完整快捷键与菜单项一次补齐；Windows 用户看到的交互与 macOS 保持一致（1.5.2）
+- 🧰 **Windows 命令执行修复**：PowerShell 脚本带 UTF-8 BOM，中文命令与中文路径不再乱码；子进程补齐系统环境变量，`git` / `npm` / `python` / PowerShell 均可正常启动（1.5.2）
+- 🐍 **Windows Python 修复**：`py` 启动器参数顺序修正为 `py -3 -B …`，仅安装 py 启动器的机器也能运行 `python_run`；自动识别用户级 Git 安装目录（1.5.2）
+- 🔐 **Windows 安全修复**：反斜杠路径的私钥/凭证访问会被正确拦截；`git log --format`、`npm run format` 不再被误判为格式化磁盘（1.5.2）
+- ♻️ **绿色版更新提示**：Windows Portable 版不再尝试安装 NSIS 更新包，改为提示从 Release 手动覆盖；自动更新清单只保留安装版（1.5.2）
 - 🎛️ **更清爽的执行模式**：输入框上方只保留「快速 / 均衡 / 极致」，移除上下文条数、等待时长等技术性说明，悬浮即可看到一句话差异（1.5.1）
 - 🧩 **模型配置弹窗重做**：服务信息、身份验证、可用模型、生成参数四个分区，补齐字段说明与温度滑杆，底部操作栏常驻，长表单不再贴边（1.5.1）
 - ✏️ **任务标题重命名 + 对话导出**：会话标题支持双击就地改名（Enter 保存 / Esc 取消）；会话头部可一键导出 Markdown，按时间顺序保留提问、回答与附件名，自动剔除思考过程、执行日志和密钥（1.5.0）
@@ -220,17 +225,17 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 📦 下载安装
 
-**👉 [点此下载最新版 v1.4.0](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
+**👉 [点此下载最新版 v1.5.2](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
 双击即用，无需注册、无需配置服务器。也可持续从 [全部 Release](https://github.com/WelliJohn/AI-Mate/releases) 获取历史版本。
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
-| `AI-Mate-1.4.0-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
-| `AI-Mate-1.4.0-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-Setup-1.4.0-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
-| `AI-Mate-Setup-1.4.0-arm64.exe` | Windows on ARM | ARM64 安装包 |
-| `AI-Mate-Portable-1.4.0-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-1.4.0-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `AI-Mate-1.5.2-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-1.5.2-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-Setup-1.5.2-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
+| `AI-Mate-Setup-1.5.2-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-1.5.2-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `AI-Mate-1.5.2-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
 | `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
 > macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如提示
@@ -252,6 +257,7 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 应用内置基于 `electron-updater` 的更新器（MIT 许可）。在「偏好设置 → 关于产品 → 软件更新」中
 点击「检查更新」，发现新版本后可一键下载并在重启后安装；更新源即上方 GitHub Releases，
 全程不经过任何后台服务器。你也可以随时在 Releases 页面手动下载新版覆盖安装。
+Windows 绿色版（Portable）不支持应用内自动更新，请从 Releases 下载新版安装包覆盖当前目录。
 
 > **关于 Python 能力**：开源版本不内嵌 284MB 的 Python 运行时以减小体积。`python_run` /
 > `shell_exec` 中的 `python3` 会自动回退到系统 Python——macOS 推荐 `brew install python`，

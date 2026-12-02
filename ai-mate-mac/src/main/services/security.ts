@@ -48,13 +48,16 @@ export function isSensitivePath(input: string): boolean {
 }
 
 export function containsSensitiveCommandInput(value: string): boolean {
-  for (const match of value.matchAll(/(?:^|[/\s"'`=(:;,<>])(\.env(?:\.[\w.-]+)?)(?=$|[\s"'`;&|<>()])/gi)) {
+  // Windows 路径用反斜杠分隔；统一成正斜杠后再匹配，否则
+  // `type C:\Users\x\.ssh\id_rsa` 这类命令会绕过敏感文件检查。
+  const normalized = value.replace(/\\/g, '/')
+  for (const match of normalized.matchAll(/(?:^|[/\s"'`=(:;,<>])(\.env(?:\.[\w.-]+)?)(?=$|[\s"'`;&|<>()])/gi)) {
     if (isSensitivePath(match[1])) return true
   }
-  if (/(?:^|[/\s"'`=(:;,<>])(?:id_(?:rsa|dsa|ecdsa|ed25519)(?!\.pub)|\.netrc|\.npmrc|\.pypirc|\.git-credentials|credentials(?:\.json)?|secrets?\.(?:json|ya?ml))(?=$|[\s"'`;&|<>()])/i.test(value)) return true
-  if (/(?:^|[/\s"'`=(:;,<>])[^\s"'`;&|<>()]+\.(?:pem|key|p12|pfx|jks|keystore|kdbx|keychain(?:-db)?|mobileprovision)(?=$|[\s"'`;&|<>()])/i.test(value)) return true
-  if (/(?:^|[/\s"'`=(:;,<>])id_(?:rsa|dsa|ecdsa|ed25519)\.pub(?=$|[\s"'`;&|<>()])/i.test(value)) return false
-  return /(?:^|\/)(?:\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|keychains)(?:\/|$)/i.test(value)
+  if (/(?:^|[/\s"'`=(:;,<>])(?:id_(?:rsa|dsa|ecdsa|ed25519)(?!\.pub)|\.netrc|\.npmrc|\.pypirc|\.git-credentials|credentials(?:\.json)?|secrets?\.(?:json|ya?ml))(?=$|[\s"'`;&|<>()])/i.test(normalized)) return true
+  if (/(?:^|[/\s"'`=(:;,<>])[^\s"'`;&|<>()]+\.(?:pem|key|p12|pfx|jks|keystore|kdbx|keychain(?:-db)?|mobileprovision)(?=$|[\s"'`;&|<>()])/i.test(normalized)) return true
+  if (/(?:^|[/\s"'`=(:;,<>])id_(?:rsa|dsa|ecdsa|ed25519)\.pub(?=$|[\s"'`;&|<>()])/i.test(normalized)) return false
+  return /(?:^|\/)(?:\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|keychains)(?:\/|$)/i.test(normalized)
 }
 
 export function resolveAuthorizedPath(input: string, workspace: string, roots: string[], forWrite = false): string {

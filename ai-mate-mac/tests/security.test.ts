@@ -61,6 +61,13 @@ describe('workspace security', () => {
     expect(resolveAuthorizedPath('.env.example', root, [root], true)).toBe(path.join(root, '.env.example'))
   })
 
+  it('detects Windows backslash credential paths', () => {
+    expect(containsSensitiveCommandInput('type C:\\Users\\me\\.ssh\\id_rsa')).toBe(true)
+    expect(containsSensitiveCommandInput('Get-Content C:\\Users\\me\\.aws\\credentials')).toBe(true)
+    expect(containsSensitiveCommandInput('type C:\\Users\\me\\.ssh\\id_rsa.pub')).toBe(false)
+    expect(containsSensitiveCommandInput('Get-ChildItem C:\\Users\\me\\projects')).toBe(false)
+  })
+
   it('allows public keys and public certificates while still denying private key material', () => {
     for (const target of ['id_ed25519.pub', '.ssh/id_rsa.pub', 'public.crt', 'public.cer', 'public.der', 'public.p7b']) {
       expect(isSensitivePath(target)).toBe(false)

@@ -99,7 +99,7 @@ describe('publish-merged-manifest（--dry-run）', () => {
     expect(() => run(['--platform', 'windows', '--dry-run'])).toThrow(/portable/)
   })
 
-  it('Windows 平台合并 3 个产物（Setup x64/arm64 + Portable x64）', () => {
+  it('Windows 更新清单只含 NSIS 安装包，绿色版不参与自动更新', () => {
     fs.rmSync(path.join(root, 'AI-Mate-1.1.1-arm64.dmg'))
     fs.rmSync(path.join(root, 'AI-Mate-1.1.1-arm64.zip'))
     fs.rmSync(path.join(root, 'AI-Mate-1.1.1-x64.dmg'))
@@ -115,11 +115,14 @@ describe('publish-merged-manifest（--dry-run）', () => {
     const output = run(['--platform', 'windows', '--dry-run'])
     expect(output).toContain('MANIFEST_MERGED')
     const manifest = YAML.parse(fs.readFileSync(path.join(root, 'latest.yml'), 'utf8'))
+    // Portable 与 Setup 都含 x64，electron-updater 会误选绿色版；清单必须只保留安装包。
     expect(manifest.files.map((f: { url: string }) => f.url).sort()).toEqual([
-      'AI-Mate-Portable-1.1.1-x64.exe',
       'AI-Mate-Setup-1.1.1-arm64.exe',
       'AI-Mate-Setup-1.1.1-x64.exe',
     ])
+    expect(manifest.files.some((f: { url: string }) => f.url.includes('Portable'))).toBe(false)
+    // 主项固定 x64，避免沿用最后一次构建的 arm64 清单。
+    expect(manifest.path).toBe('AI-Mate-Setup-1.1.1-x64.exe')
   })
 
   it('平台参数非法时直接失败', () => {

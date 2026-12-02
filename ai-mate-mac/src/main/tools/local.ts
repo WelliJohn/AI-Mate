@@ -18,6 +18,8 @@ import { extractDocumentText, extractPdfTextByPage } from './extract'
 import { extractPdfPages, mergePdfs } from './pdf'
 import { webFetch } from './web-fetch'
 import { getPlatformAdapter } from '../platform'
+import { withPowerShellBom } from '../platform/powershell'
+import { buildSandboxEnv } from './sandbox-env'
 
 const platform = getPlatformAdapter()
 const isWindows = process.platform === 'win32'
@@ -151,6 +153,12 @@ export function platformLocalTools(): ModelTool[] {
         },
       }
     }
+    if (tool.name === 'python_run') {
+      return {
+        ...tool,
+        description: '在受限环境中运行 Python，锁定 cwd 与资源上限，网络可控。Windows 使用系统 Python（自动识别 python.org 安装目录、py 启动器与受信 PATH），未安装时请从 python.org 或 Microsoft Store 安装 Python 3；参数必须是符合 Schema 的 JSON 对象，不要使用代码围栏；code 是单个非空 Python 代码字符串，换行、双引号和反斜杠必须正确转义；network 默认 true',
+      }
+    }
     return tool
   })
 }
@@ -279,7 +287,9 @@ export async function prepareShellCommand(command: string, argsList: string[], t
   // 超长命令分块拼接为临时脚本。Windows CreateProcess 命令行硬上限约 32K 字符，
   // 超过 256KB 的内联 -Command 必然启动失败，改用 -File 执行 .ps1；POSIX 侧写 .sh。
   const scriptPath = path.join(temporary, isWindows ? 'command.ps1' : 'command.sh')
-  const content = Buffer.from(inline, 'utf8')
+  // Windows PowerShell 5.1 的 -File 按 ANSI 读取无 BOM 脚本，中文命令/路径会乱码；
+  // 分块写入前先补 UTF-8 BOM，保证超长脚本与短命令行为一致。
+  const content = Buffer.from(isWindows ? withPowerShellBom(inline) : inline, 'utf8')
   for (let offset = 0; offset < content.length; offset += shellCommandChunkSize) {
     const chunk = content.subarray(offset, Math.min(offset + shellCommandChunkSize, content.length))
     if (offset === 0) await fs.promises.writeFile(scriptPath, chunk)
@@ -308,7 +318,10 @@ export function isHighRiskShellCommand(command: string): boolean {
     // Windows / PowerShell 高危动作：提权、注册表/服务/计划任务篡改、格式化与卷删除、
     // 执行策略绕过、脚本下载执行（IEX(New-Object Net.WebClient)...）、强制递归删除。
     /\b(?:Remove-Item|rm|del|erase)\b[^\n;|]*(?:-Recurse|-r\b)[^\n;|]*(?:-Force|-f\b)/i,
-    /\b(?:Format-Volume|Clear-Disk|Remove-Partition|diskpart|format)\b/i,
+    // 只拦截真正的卷格式化；裸词 format 会误伤 `git log --format=…`、`npm run format`
+    // 这类合法命令，因此限定 Format-Volume / diskpart 与 `format C:` 形式。
+    /\b(?:Format-Volume|Clear-Disk|Remove-Partition|diskpart)\b/i,
+    /(?:^|[;&|]\s*)format(?:\.com)?\s+[a-zA-Z]:/i,
     /\b(?:Set-ExecutionPolicy|Bypass)\b/i,
     /\b(?:Invoke-Expression|iex)\b[^\n;|]*\b(?:DownloadString|WebClient|Invoke-WebRequest|curl|wget)\b/i,
     /\b(?:New-Service|Set-Service|Register-ScheduledTask)\b/i,
@@ -371,8 +384,28 @@ function resolveSystemPython(): string | null {
 }
 
 /** 是否为 Windows 的 py 启动器（需要补 -3 选择 Python 3）。 */
-function isPyLauncher(executable: string): boolean {
-  return isWindows && /(?:^|[\\/])py\.exe$/i.test(executable)
+function isPyLauncher(executable: string, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === 'win32' && /(?:^|[\\/])py\.exe$/i.test(executable)
+}
+
+/**
+ * 组装 Python 解释器参数。
+ *
+ * Windows 的 py.exe 启动器只接受自己的参数在最前面：`py -3 -B -c "..."`。
+ * 旧实现把 -B 放在 -3 之前（`py -B -3 …`），py 会把 -B 当成未知的启动器选项而失败，
+ * 导致没装 python.org 标准路径、只命中 py 启动器的机器无法执行 python_run。
+ */
+export function buildPythonInvocation(
+  executable: string,
+  argsList: string[],
+  platform: NodeJS.Platform = process.platform,
+): string[] {
+  const launcherPrefix = isPyLauncher(executable, platform) ? ['-3'] : []
+  const inlineCode = argsList[0] === '-c' && argsList[1]
+  const args = inlineCode
+    ? ['-c', platform === 'win32' ? argsList[1] : `${pythonRunLimits}${argsList[1]}`, ...argsList.slice(2)]
+    : argsList
+  return [...launcherPrefix, '-B', ...args]
 }
 
 // 兼容旧调用：优先内嵌，其次系统 Python；都不可用时才报错。
@@ -637,47 +670,50 @@ export async function executeLocalTool(name: string, args: Record<string, unknow
       const nodeRuntime = ['node', 'npm', 'npx'].includes(command)
       const nodeScript = command === 'npm' ? embeddedNpmCli('npm') : command === 'npx' ? embeddedNpmCli('npx') : undefined
       const shellCommand = await prepareShellCommand(command, argsList, temporary)
-      // Windows 下 python 的 -B 与资源限制参数不适用 POSIX 的 resource 模块，跳过 RLIMIT 前缀；
-      // py.exe 启动器需要先传 -3 选择最新 Python 3，再传业务参数。
-      const pyPrefix = python && isPyLauncher(python) ? ['-3'] : []
-      const pythonArgs = python && argsList[0] === '-c' && argsList[1]
-        ? (isWindows ? [...pyPrefix, '-c', argsList[1], ...argsList.slice(2)] : ['-c', `${pythonRunLimits}${argsList[1]}`, ...argsList.slice(2)])
-        : python ? [...pyPrefix, ...argsList] : argsList
-      const executableArgs = python ? ['-B', ...pythonArgs] : nodeScript ? [nodeScript, ...argsList] : shellCommand.args
+      // Windows 下 python 的资源限制参数不适用 POSIX 的 resource 模块，跳过 RLIMIT 前缀；
+      // py.exe 启动器需要 -3 在最前，-B 随后，参数顺序由 buildPythonInvocation 统一保证。
+      const executableArgs = python
+        ? buildPythonInvocation(python, argsList)
+        : nodeScript ? [nodeScript, ...argsList] : shellCommand.args
       // Windows 上裸命令名（git/node/python）需依赖 PATH 解析；node 运行时仍用 Electron 自身。
       const executable = python || (nodeRuntime ? process.execPath : command)
       let output = { stdout: '', stderr: '' }
       const writableRoots = [...context.roots, context.workspace, temporary, dependencyRoot]
       const readonlyRoots = context.sandboxReadOnlyRoots || []
-      const runEnv: NodeJS.ProcessEnv = {
-        PATH: [
-          runtimeBin,
-          embeddedPythonBin ? path.dirname(embeddedPythonBin) : '',
-          isWindows ? npmPrefix : path.join(npmPrefix, 'bin'),
-          commandSearchPath(),
-        ].filter(Boolean).join(path.delimiter),
-        ELECTRON_RUN_AS_NODE: '1',
-        HOME: temporary,
-        TMPDIR: temporary,
-        TEMP: temporary,
-        TMP: temporary,
-        XDG_CACHE_HOME: path.join(temporary, 'cache'),
-        // PYTHONHOME 仅对内嵌运行时设置；系统 Python 注入会导致解释器初始化失败。
-        PYTHONHOME: embeddedPython ? path.resolve(embeddedPython, '../..') : undefined,
-        // 包目录与 pip 目标仅在内嵌模式下指向托管目录；系统 Python 使用其原生环境。
-        PYTHONPATH: embeddedPython ? pythonPackages : undefined,
-        PYTHONDONTWRITEBYTECODE: '1',
-        PYTHONNOUSERSITE: '1',
-        MPLCONFIGDIR: path.join(temporary, 'matplotlib'),
-        PIP_TARGET: embeddedPython ? pythonPackages : undefined,
-        PIP_CACHE_DIR: path.join(dependencyRoot, 'pip-cache'),
-        PIP_DISABLE_PIP_VERSION_CHECK: '1',
-        LANG: process.env.LANG || 'en_US.UTF-8',
-        GIT_TERMINAL_PROMPT: '0',
-        npm_config_prefix: npmPrefix,
-        npm_config_cache: path.join(dependencyRoot, 'npm-cache'),
-        npm_config_yes: 'false',
-      }
+      // Windows 子进程必须带上 SystemRoot / ComSpec / PATHEXT 等系统变量，
+      // 否则 PowerShell、git 与 npm.cmd 启动器会解析失败；HOME/USERPROFILE 统一指向任务临时目录。
+      const runEnv = buildSandboxEnv({
+        temporary,
+        overrides: {
+          PATH: [
+            runtimeBin,
+            embeddedPythonBin ? path.dirname(embeddedPythonBin) : '',
+            isWindows ? npmPrefix : path.join(npmPrefix, 'bin'),
+            commandSearchPath(),
+          ].filter(Boolean).join(path.delimiter),
+          ELECTRON_RUN_AS_NODE: '1',
+          HOME: temporary,
+          TMPDIR: temporary,
+          TEMP: temporary,
+          TMP: temporary,
+          XDG_CACHE_HOME: path.join(temporary, 'cache'),
+          // PYTHONHOME 仅对内嵌运行时设置；系统 Python 注入会导致解释器初始化失败。
+          PYTHONHOME: embeddedPython ? path.resolve(embeddedPython, '../..') : undefined,
+          // 包目录与 pip 目标仅在内嵌模式下指向托管目录；系统 Python 使用其原生环境。
+          PYTHONPATH: embeddedPython ? pythonPackages : undefined,
+          PYTHONDONTWRITEBYTECODE: '1',
+          PYTHONNOUSERSITE: '1',
+          MPLCONFIGDIR: path.join(temporary, 'matplotlib'),
+          PIP_TARGET: embeddedPython ? pythonPackages : undefined,
+          PIP_CACHE_DIR: path.join(dependencyRoot, 'pip-cache'),
+          PIP_DISABLE_PIP_VERSION_CHECK: '1',
+          LANG: process.env.LANG || 'en_US.UTF-8',
+          GIT_TERMINAL_PROMPT: '0',
+          npm_config_prefix: npmPrefix,
+          npm_config_cache: path.join(dependencyRoot, 'npm-cache'),
+          npm_config_yes: 'false',
+        },
+      })
       const result = await platform.execSandboxed({
         executable,
         args: executableArgs,

@@ -106,10 +106,24 @@ async function main() {
     assert(onDisk.length === 4, `macOS 预期 4 个产物（dmg/zip × arm64/x64），实际：${onDisk.join(', ') || '无'}`)
   }
 
+  // Windows 绿色版（portable）不能通过 NSIS 就地升级：electron-updater 的 findFile 会按
+  // 文件名里的架构挑选 .exe，Portable 与 Setup 都含 x64，portable 排在前面时会被优先命中，
+  // 导致自动更新下载便携版后安装失败。清单只保留 NSIS 安装包，portable 仍作为 Release 资产
+  // 供手动下载，但不参与自动更新。
+  const updatable = platform === 'windows'
+    ? onDisk.filter((name) => !name.startsWith('AI-Mate-Portable-'))
+    : onDisk
+  if (platform === 'windows') {
+    assert(updatable.length === 2, `Windows 更新清单应只含 Setup x64/arm64，实际：${updatable.join(', ') || '无'}`)
+  }
+
   // 以磁盘产物为准重建 files（保留 electron-builder 原条目的其余字段无意义，统一重算）。
-  const primaryName = manifest.path
+  // path 固定指向 x64 安装包，避免沿用最后一次构建（arm64）的清单主项。
+  const primaryName = platform === 'windows'
+    ? (updatable.find((name) => name.includes('-x64.')) ?? updatable[0])
+    : manifest.path
   const mergedFiles = []
-  for (const name of onDisk) {
+  for (const name of updatable) {
     const file = path.join(releaseDir, name)
     const stat = await fs.stat(file)
     mergedFiles.push({ url: name, sha512: await sha512(file), size: stat.size })

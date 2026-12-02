@@ -5,6 +5,29 @@
 
 ## [Unreleased]
 
+## [1.5.2] — 2026-12-02
+
+### 改进（Changed）
+
+- **Windows 与 macOS 功能对齐**：Windows 应用菜单改为完整中文菜单（文件 / 编辑 / 视图 / 窗口 / 帮助），
+  与 macOS 的菜单名称和加速键保持一致；窗口与任务栏补齐应用图标。
+- **Windows 命令执行更可靠**：PowerShell 脚本统一写入 UTF-8 BOM，Windows PowerShell 5.1 下
+  中文命令与中文路径不再乱码；子进程补齐 `SystemRoot` / `ComSpec` / `PATHEXT` 等系统变量，
+  并把 `USERPROFILE` / `APPDATA` 隔离到任务临时目录，`git`、`npm`、`python` 与 PowerShell 均能正常启动。
+- **Windows Python 启动器修复**：`py` 启动器参数顺序改为 `py -3 -B …`，只命中 `py.exe` 的机器也能执行
+  `python_run`；`python_run` 的工具说明按平台给出 Windows 安装指引。
+- **补充 Windows 用户级 Git 路径**：自动识别 `%LOCALAPPDATA%\Programs\Git`，Git for Windows 默认安装位置无需手动配置 PATH。
+
+### 修复（Fixed）
+
+- **修复 Windows 敏感文件检查绕过**：命令中的反斜杠路径（如 `C:\Users\me\.ssh\id_rsa`）此前无法命中
+  敏感路径规则，现统一分隔符后拦截私钥、`.env`、云厂商凭证等资源。
+- **修复 `format` 误拦截**：`git log --format=…`、`npm run format` 不再被当成磁盘格式化命令，
+  仅拦截 `Format-Volume`、`diskpart` 与 `format C:` 等真实格式化操作。
+- **修复 Windows 绿色版更新提示**：Portable 版不再尝试下载 NSIS 安装包导致安装失败，改为提示从
+  Release 下载新版覆盖；自动更新清单只保留 Setup 安装包，避免更新器误选绿色版。
+- **修复打包版窗口图标缺失**：Windows/Linux 窗口显式使用随包 `icon.png`，任务栏与窗口标题栏图标一致。
+
 ## [1.5.1] — 2026-12-02
 
 ### 变更（Changed）
