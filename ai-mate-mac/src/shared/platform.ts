@@ -80,3 +80,38 @@ export function osDisplayName(): string {
 export function hasPrimaryModifier(event: { metaKey: boolean; ctrlKey: boolean }): boolean {
   return isMac() ? event.metaKey : event.ctrlKey
 }
+
+/**
+ * 渲染层路径工具（不依赖 Node path，避免把主进程能力暴露给渲染层）。
+ * 同时接受 `/` 与 `\`，Windows 盘符根目录 `C:\` 与 POSIX 根目录 `/` 都能正确返回。
+ */
+function separatorOf(value: string): '/' | '\\' {
+  const hasBackslash = value.includes('\\')
+  const hasSlash = value.includes('/')
+  if (hasBackslash && !hasSlash) return '\\'
+  return '/'
+}
+
+/** 取路径最后一段（根目录返回原值）。 */
+export function baseNameOfPath(value: string): string {
+  const trimmed = value.replace(/[\\/]+$/, '')
+  const segments = trimmed.split(/[\\/]+/).filter(Boolean)
+  return segments.at(-1) || value
+}
+
+/** 取父目录；已在根目录时返回原路径。 */
+export function parentOfPath(value: string): string {
+  const trimmed = value.replace(/[\\/]+$/, '')
+  const index = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  if (index < 0) return value
+  const parent = trimmed.slice(0, index)
+  if (!parent) return trimmed.startsWith('/') ? '/' : value
+  if (/^[a-zA-Z]:$/.test(parent)) return `${parent}\\`
+  return parent
+}
+
+/** 拼接路径，分隔符跟随 base：Windows 风格基路径用 `\`，其余用 `/`。 */
+export function joinPath(base: string, name: string): string {
+  const separator = separatorOf(base)
+  return `${base.replace(/[\\/]+$/, '')}${separator}${name.replace(/^[\\/]+/, '')}`
+}

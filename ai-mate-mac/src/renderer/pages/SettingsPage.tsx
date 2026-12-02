@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Bot, Cable, Check, ChevronRight, CircleAlert, Download, ExternalLink, FileKey, FolderLock, KeyRound, LoaderCircle, LockKeyhole, Mail, PlugZap, Plus, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Webhook as WebhookIcon, X } from 'lucide-react'
+import { Bot, Cable, Check, ChevronRight, CircleAlert, Download, ExternalLink, FileKey, FolderLock, KeyRound, Keyboard, LoaderCircle, LockKeyhole, Mail, PlugZap, Plus, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Webhook as WebhookIcon, X } from 'lucide-react'
 import type { AppSettings, CredentialReference, CredentialState, McpServerConfig, ProviderProfile, WebhookChannel } from '@shared/types'
 import { credentialId } from '@shared/credentials'
 import { PageHeader, Toggle } from '../components/ui'
@@ -16,7 +16,7 @@ import ConnectionsManager from '../components/ConnectionsManager'
 import CredentialFields from '../components/CredentialFields'
 import ProviderPanel from '../components/ProviderPanel'
 import UpdatePanel from '../components/UpdatePanel'
-import { keyStoreName, osDisplayName, hasCommandSandbox } from '@shared/platform'
+import { keyStoreName, osDisplayName, hasCommandSandbox, modKeyLabel } from '@shared/platform'
 
 interface Props {
   settings: AppSettings
@@ -102,6 +102,7 @@ export default function SettingsPage({ settings, version, onSave, onExportAudit,
           <div className="settings-section-header"><div><h2>基础设置</h2><p>配置任务执行与团队协作的默认参数。</p></div><span className="local-badge"><SlidersHorizontal size={13} />手动可调</span></div>
           <div className="setting-group"><h3><SlidersHorizontal size={17} />任务执行</h3><div className="form-grid compact-grid"><div className="form-field"><label>团队并发数（1–4）</label><input type="number" min="1" max="4" value={form.concurrency} onChange={(event) => setForm({ ...form, concurrency: Number(event.target.value) })} /><small className="field-help">团队模式下可同时执行的 Agent 数量。</small></div><div className="form-field"><label>工具调用次数上限（2–500）</label><input type="number" min="2" max="500" value={form.maxSteps} onChange={(event) => setForm({ ...form, maxSteps: Number(event.target.value) })} /><small className="field-help">每个 Agent 单次任务的最大工具步数，快速、均衡和极致模式均严格按此设置执行，默认 150。</small></div></div></div>
           <div className="setting-group"><h3><SlidersHorizontal size={17} />客户端显示</h3><div className="form-field"><label>客户端字号</label><select value={form.uiFontSize} onChange={(event) => setForm({ ...form, uiFontSize: event.target.value as AppSettings['uiFontSize'] })}><option value="standard">标准</option><option value="large">大</option><option value="xlarge">特大</option></select><small className="field-help">标准 110%、大 125%、特大 140%；放大客户端文字和界面控件，保存后立即生效。</small></div></div>
+          <div className="setting-group"><h3><Keyboard size={17} />键盘快捷键</h3><p>所有常用操作都可以只用键盘完成。</p><div className="shortcut-grid">{[['新建任务', `${modKeyLabel()} N`], ['聚焦输入框', `${modKeyLabel()} K`], ['打开偏好设置', `${modKeyLabel()},`], ['切换左侧页面', `${modKeyLabel()} 1–8`], ['发送消息', 'Enter'], ['输入框内换行', 'Shift + Enter'], ['关闭弹窗', 'Esc']].map(([label, keys]) => <div key={label}><span>{label}</span><kbd>{keys}</kbd></div>)}</div></div>
           <div className="setting-group"><h3><SlidersHorizontal size={17} />文档排版</h3><div className="form-field"><label>生成文档字号</label><select value={form.documentFontScale} onChange={(event) => setForm({ ...form, documentFontScale: Number(event.target.value) })}><option value={1}>标准（100%）</option><option value={1.1}>较大（110%）</option><option value={1.25}>大（125%）</option><option value={1.5}>特大（150%）</option></select><small className="field-help">Word、Excel、PPT 和 PDF 统一按比例缩放，默认较大（110%）。</small></div></div>
           <div className="setting-group"><h3><CircleAlert size={17} />调试与诊断</h3><div className="setting-row"><div><strong>启用调试日志</strong><p>默认关闭。开启后，对话右侧显示本次会话的执行日志，错误日志会突出标识。</p></div><Toggle checked={form.debugLogging} onChange={(debugLogging) => setForm({ ...form, debugLogging })} /></div></div>
           <div className="setting-group"><h3><Mail size={17} />邮件通知</h3><p>定时任务执行结果将通过以下邮箱推送。授权码使用{keyStoreName()}加密保存，不会进入日志。</p>

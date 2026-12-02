@@ -18,6 +18,9 @@ import {
   osDisplayName,
   fileManagerName,
   setDesktopPlatform,
+  baseNameOfPath,
+  parentOfPath,
+  joinPath,
 } from '../src/shared/platform'
 
 describe('渲染层平台工具', () => {
@@ -63,5 +66,16 @@ describe('渲染层平台工具', () => {
     setDesktopPlatform('win32')
     expect(hasPrimaryModifier({ metaKey: true, ctrlKey: false } as KeyboardEvent)).toBe(false)
     expect(hasPrimaryModifier({ metaKey: false, ctrlKey: true } as KeyboardEvent)).toBe(true)
+  })
+
+  it('路径工具同时兼容 POSIX 与 Windows 分隔符', () => {
+    expect(baseNameOfPath('/Users/demo/工作区')).toBe('工作区')
+    expect(baseNameOfPath('C:\\Users\\demo\\工作区\\')).toBe('工作区')
+    expect(parentOfPath('/Users/demo/工作区')).toBe('/Users/demo')
+    expect(parentOfPath('C:\\Users\\demo\\工作区')).toBe('C:\\Users\\demo')
+    expect(parentOfPath('/Users')).toBe('/')
+    expect(parentOfPath('C:\\')).toBe('C:\\')
+    expect(joinPath('/Users/demo', '周报.md')).toBe('/Users/demo/周报.md')
+    expect(joinPath('C:\\Users\\demo', '周报.md')).toBe('C:\\Users\\demo\\周报.md')
   })
 })

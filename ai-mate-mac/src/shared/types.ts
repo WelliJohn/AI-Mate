@@ -648,6 +648,8 @@ export interface DesktopAPI {
   createSession(mode: AgentMode): Promise<Session>
   deleteSession(id: string): Promise<void>
   closeSession(id: string): Promise<Session | undefined>
+  /** 将当前会话导出为 Markdown，返回保存路径；用户取消时返回 null。 */
+  exportSession(id: string): Promise<string | null>
   updateSession(id: string, patch: Partial<Pick<Session, 'title' | 'mode' | 'executionMode' | 'permissionMode' | 'workspace'>>): Promise<Session>
   sendMessage(sessionId: string, input: string, attachments?: Attachment[], skillIds?: string[]): Promise<void>
   regenerateMessage(sessionId: string, messageId: string): Promise<Session>

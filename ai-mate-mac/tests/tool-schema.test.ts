@@ -8,6 +8,8 @@
  */
 
 import fs from 'node:fs'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -133,5 +135,48 @@ describe('unified tool argument schema validation', () => {
     expect(result).toBe('MCP 参数错误')
     expect(calls).toBe(2)
     expect(callTool).not.toHaveBeenCalled()
+  })
+
+  it('coerces string-typed web_fetch scalars instead of failing schema validation', async () => {
+    const server = http.createServer((_request, response) => {
+      response.setHeader('Content-Type', 'text/html; charset=utf-8')
+      response.end('<html><head><title>类型收敛</title></head><body><article><h1>抓取成功</h1></article></body></html>')
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const port = (server.address() as AddressInfo).port
+    try {
+      let calls = 0
+      const model = {
+        complete: async () => {
+          calls += 1
+          if (calls === 1) return { content: '', toolCalls: [{ id: 'string-fetch', name: 'web_fetch', arguments: { url: `http://127.0.0.1:${port}/`, timeout: '20000', max_content_length: '5242880', allow_local_urls: 'true' } }] }
+          return { content: '抓取完成', toolCalls: [] }
+        },
+      } as unknown as ModelClient
+      // allow_local_urls 开启内网抓取需要一次授权，这里直接放行以聚焦参数收敛。
+      const executor = new ToolExecutor(store, new McpManager(), () => model, () => undefined, async () => 'once')
+      const result = await executor.run(session(), 'run', [], LOCAL_TOOLS.filter((tool) => tool.name === 'web_fetch'), new AbortController().signal)
+      expect(result).toBe('抓取完成')
+      expect(calls).toBe(2)
+      expect(store.getSession('session').activityLog?.find((activity) => activity.label === 'web_fetch')?.status).toBe('completed')
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
+  })
+
+  it('keeps rejecting non-coercible scalar types instead of silently converting them', async () => {
+    let calls = 0
+    const model = {
+      complete: async () => {
+        calls += 1
+        if (calls === 1) return { content: '', toolCalls: [{ id: 'bad-fetch', name: 'web_fetch', arguments: { url: 'https://example.com', timeout: 'abc' } }] }
+        return { content: '参数错误', toolCalls: [] }
+      },
+    } as unknown as ModelClient
+    const executor = new ToolExecutor(store, new McpManager(), () => model, () => undefined)
+    const result = await executor.run(session(), 'run', [], LOCAL_TOOLS.filter((tool) => tool.name === 'web_fetch'), new AbortController().signal)
+    expect(result).toBe('参数错误')
+    expect(calls).toBe(2)
+    expect(store.getSession('session').activityLog?.find((activity) => activity.label === 'web_fetch')?.status).toBe('failed')
   })
 })

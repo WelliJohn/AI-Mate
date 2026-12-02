@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Blocks, Bot, CheckCircle2, CircleAlert, FolderLock, LoaderCircle, MessageSquareText, PanelLeftClose, PanelLeftOpen, Plus, Settings2, ShieldCheck, Sparkles, Workflow, X, CalendarClock } from 'lucide-react'
+import { Blocks, Bot, CheckCircle2, CircleAlert, FolderLock, LoaderCircle, MessageSquareText, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Settings2, ShieldCheck, Sparkles, Workflow, X, CalendarClock } from 'lucide-react'
 import type { Activity, AgentMode, AppSettings, BootstrapData, CredentialReference, CredentialState, NotificationChannel, PermissionDecision, PermissionPromptRequest, ProviderProfile, RunEvent, Session, Subtask, Workflow as WorkflowType } from '@shared/types'
 import { Logo, Modal } from './components/ui'
 import { mergeSessionMetadata } from '@shared/data'
@@ -55,6 +55,7 @@ export default function App() {
   const [subtasks, setSubtasks] = useState<Record<string, Subtask[]>>({})
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
   const [showOnboarding, setShowOnboarding] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [toast, setToast] = useState<{ text: string; error: boolean; settingsTab?: SettingsTab } | null>(null)
   const [permissionRequest, setPermissionRequest] = useState<PermissionPromptRequest | null>(null)
   const initialized = useRef(false)
@@ -72,21 +73,28 @@ export default function App() {
     catch (error) { notify(String(error), true) }
   }, [permissionRequest, notify])
 
-  useEffect(() => { if (toast) { const timer = setTimeout(() => setToast(null), errorDuration(toast.text)); return () => clearTimeout(timer) } }, [toast])
-  useEffect(() => { window.localStorage.setItem('sidebar-collapsed', String(sidebarCollapsed)) }, [sidebarCollapsed])
-
-  useEffect(() => {
-    if (initialized.current) return
-    initialized.current = true
-    void window.desktop.getBootstrap().then((bootstrap) => {
+  const reportLoadFailure = useCallback((message: string) => setLoadError(cleanError(message)), [])
+  const loadBootstrap = useCallback(async () => {
+    setLoadError(null)
+    try {
+      const bootstrap = await window.desktop.getBootstrap()
       setDesktopPlatform(bootstrap.platform)
       setData(bootstrap)
       setProviders(bootstrap.providers)
       setActiveId(bootstrap.sessions[0]?.id || null)
       const ready = bootstrap.providers.some((p) => (p.activeModelId || p.models[0]?.id))
       if (!ready) setShowOnboarding(true)
-    }).catch((error) => notify(String(error), true))
-  }, [notify])
+    } catch (error) { reportLoadFailure(String(error)) }
+  }, [reportLoadFailure])
+
+  useEffect(() => { if (toast) { const timer = setTimeout(() => setToast(null), errorDuration(toast.text)); return () => clearTimeout(timer) } }, [toast])
+  useEffect(() => { window.localStorage.setItem('sidebar-collapsed', String(sidebarCollapsed)) }, [sidebarCollapsed])
+
+  useEffect(() => {
+    if (initialized.current) return
+    initialized.current = true
+    void loadBootstrap()
+  }, [loadBootstrap])
 
   const handleProvidersChange = useCallback((list: ProviderProfile[]) => {
     setProviders(list)
@@ -236,11 +244,20 @@ export default function App() {
   }
 
   useEffect(() => {
+    const views: View[] = ['workbench', 'workflows', 'schedules', 'skills', 'agents', 'connections', 'files', 'settings']
     const listener = (event: KeyboardEvent) => {
       if (!hasPrimaryModifier(event)) return
       if (event.key.toLowerCase() === 'n') { event.preventDefault(); void createSession() }
-      if (event.key.toLowerCase() === 'k') { event.preventDefault(); setView('workbench'); setTimeout(() => window.dispatchEvent(new Event('focus-composer')), 0) }
+      if (event.key.toLowerCase() === 'k') { event.preventDefault(); setSettingsTab(null); setView('workbench'); setTimeout(() => window.dispatchEvent(new Event('focus-composer')), 0) }
       if (event.key === ',') { event.preventDefault(); setSettingsTab('basic') }
+      // ⌘/Ctrl + 1–8：在主要页面之间快速跳转；设置以弹窗形式打开，便于随时返回。
+      const index = Number(event.key)
+      if (Number.isInteger(index) && index >= 1 && index <= views.length && !event.altKey && !event.shiftKey) {
+        event.preventDefault()
+        const target = views[index - 1]
+        if (target === 'settings') setSettingsTab('basic')
+        else { setSettingsTab(null); setView(target) }
+      }
     }
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
@@ -257,9 +274,10 @@ export default function App() {
   }, [])
   useEffect(() => window.desktop.onCredentialEvent(handleCredentialStates), [handleCredentialStates])
 
-  if (!data) return <div className="app-loading"><Logo /><LoaderCircle className="spin" size={25} /><span>正在打开 AI Mate…</span>{toast && <p className="load-error">{toast.text}</p>}</div>
+  if (!data) return <div className="app-loading"><Logo />{loadError ? <div className="load-failure" role="alert"><CircleAlert size={22} /><strong>暂时无法打开 AI Mate</strong><p>{loadError}</p><button className="primary-button" onClick={() => void loadBootstrap()}><RotateCw size={15} />重新加载</button></div> : <><LoaderCircle className="spin" size={25} /><span>正在打开 AI Mate…</span></>}{toast && <p className="load-error">{toast.text}</p>}</div>
 
   const currentNav = [...navigation, ...resources].find((item) => item.id === view)
+  const navItems = [...navigation, ...resources]
   const activeProvider = providers.find((p) => p.id === (data.activeProviderId || providers[0]?.id)) || providers[0]
   const activeModelLabel = activeProvider?.models.find((m) => m.id === (activeProvider.activeModelId || m.id))?.label || activeProvider?.activeModelId || '未配置模型'
 
@@ -272,9 +290,9 @@ export default function App() {
       <button className="new-task-button" title={`新建任务 ${modKeyLabel()} N`} aria-label="新建任务" onClick={() => void createSession()}><Plus size={17} /><span>新建任务</span><kbd>{modKeyLabel()} N</kbd></button>
       <nav className="main-nav" aria-label="主导航">
         <span className="nav-section-label">工作空间</span>
-        {navigation.map((item) => <NavButton key={item.id} item={item} active={view === item.id} onClick={() => setView(item.id)} />)}
+        {navigation.map((item) => <NavButton key={item.id} item={item} shortcut={navItems.findIndex((entry) => entry.id === item.id) + 1} active={view === item.id} onClick={() => setView(item.id)} />)}
         <span className="nav-section-label second">能力与资源</span>
-        {resources.map((item) => <NavButton key={item.id} item={item} active={view === item.id} onClick={() => setView(item.id)} />)}
+        {resources.map((item) => <NavButton key={item.id} item={item} shortcut={navItems.findIndex((entry) => entry.id === item.id) + 1} active={view === item.id} onClick={() => setView(item.id)} />)}
       </nav>
       <div className="sidebar-bottom">
         <button className={`provider-status-link ${!hasProvider ? 'needs-attention' : ''}`} title="管理模型服务" onClick={() => setSettingsTab('providers')}>
@@ -286,7 +304,7 @@ export default function App() {
           {hasProvider && <span className="status-dot pulse" />}
         </button>
         <div className="sidebar-system-actions">
-          <button className={`settings-link ${settingsTab ? 'active' : ''}`} title={`偏好设置 ${modKeyLabel()} ,`} aria-label="偏好设置" onClick={() => setSettingsTab('providers')}><Settings2 size={16} /><span className="settings-label">偏好设置</span></button>
+          <button className={`settings-link ${settingsTab ? 'active' : ''}`} title={`偏好设置 ${modKeyLabel()},`} aria-label="偏好设置" onClick={() => setSettingsTab('basic')}><Settings2 size={16} /><span className="settings-label">偏好设置</span></button>
         </div>
         <div className="privacy-status"><ShieldCheck size={12} /><span>本地数据 · 安全可控</span><span className="version">v{data.version}</span></div>
       </div>
@@ -320,13 +338,14 @@ export default function App() {
         </div>
       </div>
     </Modal>}
-    {toast && <div className={`toast ${toast.error ? 'error' : ''}`}>{toast.error ? <CircleAlert size={18} /> : <CheckCircle2 size={18} />}<span>{toast.text}</span>{toast.settingsTab && <button className="toast-config" onClick={() => { setSettingsTab(toast.settingsTab!); setToast(null) }}>去配置</button>}<button aria-label="关闭通知" onClick={() => setToast(null)}><X size={15} /></button></div>}
+    {toast && <div className={`toast ${toast.error ? 'error' : ''}`} role={toast.error ? 'alert' : 'status'} aria-live={toast.error ? 'assertive' : 'polite'} aria-atomic="true">{toast.error ? <CircleAlert size={18} /> : <CheckCircle2 size={18} />}<span>{toast.text}</span>{toast.settingsTab && <button className="toast-config" onClick={() => { setSettingsTab(toast.settingsTab!); setToast(null) }}>去配置</button>}<button aria-label="关闭通知" onClick={() => setToast(null)}><X size={15} /></button></div>}
   </div>
 }
 
-function NavButton({ item, active, onClick }: { item: { id: View; name: string; icon: typeof Bot }; active: boolean; onClick: () => void }) {
+function NavButton({ item, active, shortcut, onClick }: { item: { id: View; name: string; icon: typeof Bot }; active: boolean; shortcut?: number; onClick: () => void }) {
   const Icon = item.icon
-  return <button className={`nav-button ${active ? 'active' : ''}`} title={item.name} aria-label={item.name} onClick={onClick}><Icon size={17} /><span>{item.name}</span>{active && <span className="nav-active-dot" />}</button>
+  const label = shortcut ? `${item.name}（${modKeyLabel()} ${shortcut}）` : item.name
+  return <button className={`nav-button ${active ? 'active' : ''}`} title={label} aria-label={label} onClick={onClick}><Icon size={17} /><span>{item.name}</span>{active && <span className="nav-active-dot" />}</button>
 }
 function cleanError(value: string): string { return value.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '').replace(/^Error: /, '') }
 function errorDuration(text: string): number { return text.length > 120 ? 10000 : 5000 }

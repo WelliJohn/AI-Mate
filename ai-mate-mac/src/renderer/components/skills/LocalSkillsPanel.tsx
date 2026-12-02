@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react'
 import { Braces, Blocks, CheckSquare2, FileStack, FileText, FolderUp, Layers3, LoaderCircle, RefreshCw, Search, ShieldCheck, Sparkles, Tags, Trash2 } from 'lucide-react'
 import type { SkillDefinition, SkillHubUpdateInfo } from '@shared/types'
 import { Modal, Toggle } from '../ui'
+import { useConfirm } from '../ConfirmDialog'
 
 interface Props {
   skills: SkillDefinition[]
@@ -34,6 +35,7 @@ export default function LocalSkillsPanel({ skills, builtinOnly = false, updates 
   const [batchCategory, setBatchCategory] = useState('')
   const [batchGroup, setBatchGroup] = useState('')
   const [detailForm, setDetailForm] = useState({ customCategory: '', group: '' })
+  const confirm = useConfirm()
   const categories = useMemo(() => [...new Set(skills.map((skill) => skill.customCategory || skill.category).filter(Boolean))].sort(), [skills])
   const groups = useMemo(() => [...new Set(skills.map((skill) => skill.group).filter((value): value is string => Boolean(value)))].sort(), [skills])
   const filtered = skills.filter((skill) => {
@@ -57,7 +59,14 @@ export default function LocalSkillsPanel({ skills, builtinOnly = false, updates 
   }
   const remove = async (skill: SkillDefinition) => {
     if (skill.builtin) { notify('系统内嵌技能不可删除，仅可停用', true); return }
-    if (!window.confirm(`确定删除技能「${skill.name}」吗？其本地资源包也会被删除，此操作不可撤销。`)) return
+    const ok = await confirm({
+      title: '删除这个技能？',
+      message: `「${skill.name}」及其本地资源包会被删除。`,
+      detail: '此操作不可撤销；系统内嵌技能不受影响。',
+      confirmLabel: '删除技能',
+      danger: true,
+    })
+    if (!ok) return
     setSaving(true)
     try {
       onChange(await window.desktop.deleteSkill(skill.id))

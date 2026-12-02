@@ -108,8 +108,51 @@ function normalizeOptionalNullArguments(input: Record<string, unknown>, schema: 
   return Object.fromEntries(Object.entries(input).filter(([key, value]) => value !== null || !(key in properties) || required.has(key)))
 }
 
+/** 按 Schema 声明的标量类型收敛模型给出的宽松取值：字符串数字 → number，"true"/"false"/"1"/"0" → boolean。 */
+function coerceScalarValue(value: unknown, schema: Record<string, unknown>): unknown {
+  // 枚举与常量字段保持原样，交由 Schema 报出可读错误，避免把错误值悄悄改写成别的合法值。
+  if (Array.isArray(schema.enum) || schema.const !== undefined) return value
+  const types = Array.isArray(schema.type)
+    ? schema.type.filter((item): item is string => typeof item === 'string')
+    : typeof schema.type === 'string' ? [schema.type] : []
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (types.includes('integer') || types.includes('number')) {
+      const numeric = trimmed ? Number(trimmed) : Number.NaN
+      if (Number.isFinite(numeric)) {
+        // integer 只接受可整除的字符串，避免把 "20.5" 悄悄截断成 20 掩盖模型错误。
+        if (types.includes('integer') ? Number.isInteger(numeric) : true) return numeric
+      }
+    }
+    if (types.includes('boolean')) {
+      const lowered = trimmed.toLowerCase()
+      if (lowered === 'true' || lowered === '1') return true
+      if (lowered === 'false' || lowered === '0') return false
+    }
+    return value
+  }
+  if (typeof value === 'number' && types.includes('boolean') && (value === 0 || value === 1)) return value === 1
+  return value
+}
+
+/** 递归按 Schema 收敛对象/数组/标量取值；没有对应 Schema 描述的值原样保留。 */
+function coerceBySchema<T>(value: T, schema: unknown): T {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return value
+  const spec = schema as Record<string, unknown>
+  if (Array.isArray(value)) return value.map((item) => coerceBySchema(item, spec.items)) as T
+  if (value && typeof value === 'object') {
+    const properties = spec.properties
+    if (!properties || typeof properties !== 'object' || Array.isArray(properties)) return value
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => {
+      const property = (properties as Record<string, unknown>)[key]
+      return [key, property ? coerceBySchema(item, property) : item]
+    })) as T
+  }
+  return coerceScalarValue(value, spec) as T
+}
+
 function validateToolArguments(call: ModelToolCall, tool: ModelTool): { arguments: Record<string, unknown>; error?: string } {
-  const input = normalizeOptionalNullArguments(call.arguments, tool.inputSchema)
+  const input: Record<string, unknown> = coerceBySchema(normalizeOptionalNullArguments(call.arguments, tool.inputSchema), tool.inputSchema)
   const normalized: { arguments: Record<string, unknown>; error?: string } = tool.name === 'write_file'
     ? normalizeWriteFileArguments(input)
     : tool.name === 'python_run'

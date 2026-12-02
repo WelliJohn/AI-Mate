@@ -86,6 +86,8 @@ function createWindow(): void {
   if (process.env.VITE_DEV_SERVER_URL) void mainWindow.loadURL(process.env.VITE_DEV_SERVER_URL)
   else void mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'))
   if (process.argv.includes('--screenshot')) {
+    // 可选：截图时铺满整屏，绕过 workArea 高度限制，展示更多折叠内容（仅截图模式）。
+    if (process.env.SHOT_FULLSCREEN === '1') mainWindow.fullScreen = true
     mainWindow.once('ready-to-show', () => mainWindow?.show())
     mainWindow.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
@@ -97,6 +99,17 @@ function createWindow(): void {
             )
             await new Promise((resolve) => setTimeout(resolve, 1200))
           }
+          // 可选：截图前把弹层内容滚动到指定位置（仅截图模式），用于展示首屏之外的区域。
+          if (process.env.SHOT_SCROLL) {
+            const scrollTop = Number(process.env.SHOT_SCROLL) || 0
+            await mainWindow!.webContents.executeJavaScript(
+              `document.querySelector('.settings-page-embedded')?.scrollTo(0, ${scrollTop})`,
+            )
+            await new Promise((resolve) => setTimeout(resolve, 400))
+          }
+          // 截图前把指针移出内容区，避免卡片 hover 高亮进入画面（仅截图模式）。
+          mainWindow!.webContents.sendInputEvent({ type: 'mouseMove', x: 8, y: 8 })
+          await new Promise((resolve) => setTimeout(resolve, 200))
           const target = process.env.SHOT_OUT || path.join(app.getPath('temp'), 'aimate-onboarding.png')
           const image = await mainWindow!.webContents.capturePage()
           await fs.promises.writeFile(target, image.toPNG())
@@ -128,9 +141,17 @@ function createWindow(): void {
         })`).then(() => mainWindow?.webContents.executeJavaScript(`window.desktop.getBootstrap()
             .then((b) => JSON.stringify({ ok: true, providers: Array.isArray(b.providers), shell: Boolean(document.querySelector('.app-shell')), noLogin: !document.querySelector('.login-page') }))
             .catch((e) => JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) }))`)
-        ).then((result) => {
+        ).then(async (result) => {
           const checks = JSON.parse(String(result)) as Record<string, unknown>
-          finish(checks.ok === true && checks.shell === true && checks.noLogin === true, String(result))
+          // bootstrap 返回后 React 还要再渲染一次才会挂上 app-shell；
+          // 打包版首次启动可能更慢，这里轮询等待，避免误报冒烟失败。
+          let shellReady = false
+          for (let attempt = 0; attempt < 20 && checks.ok === true; attempt += 1) {
+            shellReady = Boolean(await mainWindow?.webContents.executeJavaScript('Boolean(document.querySelector(".app-shell"))'))
+            if (shellReady) break
+            await new Promise((resolve) => setTimeout(resolve, 250))
+          }
+          finish(checks.ok === true && shellReady && checks.noLogin === true, String(result))
         }).catch((error) => {
           finish(false, error instanceof Error ? error.message : String(error))
         })

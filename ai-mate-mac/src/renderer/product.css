@@ -249,7 +249,6 @@
 .composer-mode { font-size: 9px; }
 .execution-mode-row { padding-top: 6px; }
 .execution-mode-picker button { height: 24px; font-size: 9px; }
-.execution-mode-description { color: #a39baa; font-size: 8px; }
 .attach-button {
   display: inline-flex;
   align-items: center;

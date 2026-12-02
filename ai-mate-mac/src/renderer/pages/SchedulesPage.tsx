@@ -12,6 +12,7 @@ import { AlarmClock, BellRing, CalendarClock, Clock3, LoaderCircle, Mail, Play, 
 import type { AppSettings, ExecutionMode, NotificationChannel, ScheduledTask } from '@shared/types'
 import { EXECUTION_MODE_PROFILES } from '@shared/data'
 import { Modal, PageHeader, Toggle } from '../components/ui'
+import { useConfirm } from '../components/ConfirmDialog'
 
 interface Props {
   defaultWorkspace: string
@@ -44,6 +45,8 @@ export default function SchedulesPage({ defaultWorkspace, settings, notify, onCo
   const [loading, setLoading] = useState(true)
   const [form, setForm] = useState<FormState | null>(null)
   const [saving, setSaving] = useState(false)
+  const [runningId, setRunningId] = useState<string | null>(null)
+  const confirm = useConfirm()
   const load = useCallback(async () => {
     try { setTasks(await window.desktop.listSchedules()) }
     catch (error) { notify(String(error), true) }
@@ -88,7 +91,14 @@ export default function SchedulesPage({ defaultWorkspace, settings, notify, onCo
     finally { setSaving(false) }
   }
   const remove = async (task: ScheduledTask) => {
-    if (!window.confirm(`确定删除定时任务「${task.name}」吗？`)) return
+    const ok = await confirm({
+      title: '删除这个定时任务？',
+      message: `「${task.name}」将不再按计划自动执行。`,
+      detail: '已经生成的记录与文件不受影响，此操作不可撤销。',
+      confirmLabel: '删除任务',
+      danger: true,
+    })
+    if (!ok) return
     try { setTasks(await window.desktop.deleteSchedule(task.id)); notify('定时任务已删除') }
     catch (error) { notify(String(error), true) }
   }
@@ -100,13 +110,15 @@ export default function SchedulesPage({ defaultWorkspace, settings, notify, onCo
     }
   }
   const runNow = async (task: ScheduledTask) => {
+    if (runningId) return
+    setRunningId(task.id)
     try {
       const result = await window.desktop.runScheduleNow(task.id)
       notify(result.message)
     } catch (error) {
       notify(String(error), true)
       if (String(error).includes('测试')) onConfigureNotifications(task.notificationChannel || 'email')
-    }
+    } finally { setRunningId(null) }
   }
   const chooseWorkspace = async () => {
     if (!form) return
@@ -122,7 +134,7 @@ export default function SchedulesPage({ defaultWorkspace, settings, notify, onCo
           <p className="schedule-prompt">{task.prompt}</p>
           <div className="schedule-meta"><span title={task.workspace}>工作区：{task.workspace}</span><span><BellRing size={11} />{channelMeta[task.notificationChannel || 'email'].name}</span>{(task.notificationChannel || 'email') === 'email' && <span><Mail size={11} />{task.recipients.length ? task.recipients.join('、') : '使用默认收件人'}</span>}</div>
           {task.lastRunAt && <div className={`schedule-last ${task.lastStatus === 'failed' ? 'failed' : ''}`}>上次执行：{new Date(task.lastRunAt).toLocaleString('zh-CN')} · {task.lastStatus === 'failed' ? '失败' : '成功'}{task.lastSummary ? ` · ${task.lastSummary}` : ''}</div>}
-          <footer className="schedule-actions"><button className="secondary-button" onClick={() => void runNow(task)}><Play size={13} />立即执行</button><button className="secondary-button" onClick={() => openEdit(task)}>编辑</button><button className="skill-delete-button" onClick={() => void remove(task)}><Trash2 size={13} />删除</button></footer>
+          <footer className="schedule-actions"><button className="secondary-button" disabled={runningId !== null} onClick={() => void runNow(task)}>{runningId === task.id ? <LoaderCircle size={13} className="spin" /> : <Play size={13} />}{runningId === task.id ? '正在执行…' : '立即执行'}</button><button className="secondary-button" onClick={() => openEdit(task)}>编辑</button><button className="skill-delete-button" onClick={() => void remove(task)}><Trash2 size={13} />删除</button></footer>
         </article>)}</div>}
     {form && <Modal title={form.id ? '编辑定时任务' : '新建定时任务'} subtitle="每天按设定时间自动执行，大模型整理后的结果推送到已验证渠道" onClose={() => setForm(null)} wide>
       <div className="form-field"><label>任务名称</label><input autoFocus value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="例如：每日 AI 新闻推送" /></div>

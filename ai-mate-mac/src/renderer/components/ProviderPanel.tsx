@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Bot, Brain, Check, Cloud, Cloudy, Cpu, ExternalLink, KeyRound, LoaderCircle, MessageCircle, Minimize2, Moon, Network, PlugZap, Plus, RefreshCw, Sailboat, Smartphone, Trash2, X, Zap } from 'lucide-react'
+import { Bot, Boxes, Brain, Check, Cloud, Cloudy, Cpu, ExternalLink, KeyRound, LoaderCircle, MessageCircle, Minimize2, Moon, Network, PlugZap, Plus, RefreshCw, Sailboat, Server, SlidersHorizontal, Smartphone, Sparkles, Trash2, X, Zap } from 'lucide-react'
 import type { ProviderDraft, ProviderHealth, ProviderProfile, ProviderTemplate, ProviderModel, ProviderKind } from '@shared/types'
 import { isKeylessAllowed } from '@shared/provider-types'
 import { Modal } from './ui'
@@ -235,6 +235,10 @@ export default function ProviderPanel({ notify, onChanged }: Props) {
     } catch (e) { notify(String(e), true) }
   }
 
+  const EditorIcon = editor ? KIND_ICON[editor.kind] : Bot
+  const editorTemplate = editor ? templateOf(editor.kind) : undefined
+  const modelCount = editor ? parseModels(editor.modelsText).length : 0
+
   return <div className="provider-panel">
     <div className="provider-panel-header">
       <h2>模型服务</h2>
@@ -284,44 +288,98 @@ export default function ProviderPanel({ notify, onChanged }: Props) {
     </div>
 
     {editor && (
-      <Modal wide title={editor.editingId ? '编辑模型服务' : `新增 · ${templateOf(editor.kind).name}`} subtitle="OpenAI 兼容端点；API Key 仅保存在本机密钥箱。" onClose={() => setEditor(null)}>
-        <div className="provider-editor-sub">
-          <div className="form-field">
-            <label>服务名称</label>
-            <input value={editor.name} onChange={(e) => setEditor({ ...editor, name: e.target.value })} placeholder="我的百炼" />
-          </div>
-          <div className="form-field">
-            <label>服务地址（OpenAI 兼容 Base URL）</label>
-            <input value={editor.baseURL} onChange={(e) => setEditor({ ...editor, baseURL: e.target.value })} />
-          </div>
-          <div className="form-field">
-            <label>API Key {editor.editingId && !editor.clearApiKey && <span className="saved-label">已保存，留空则不修改</span>}</label>
-            <div className="secret-input">
-              <KeyRound size={15} />
-              <input type="password" autoComplete="off" value={editor.apiKey} onChange={(e) => setEditor({ ...editor, apiKey: e.target.value, clearApiKey: false })} placeholder={isKeylessAllowed(editor.kind, editor.baseURL) ? '本地服务可留空' : 'sk-...'} />
-              {editor.editingId && <button title="清除已保存 Key" onClick={() => setEditor({ ...editor, clearApiKey: true, apiKey: '' })}><X size={14} /></button>}
+      <Modal
+        wide
+        className="provider-editor-modal"
+        title={editor.editingId ? '编辑模型服务' : `新增 · ${editorTemplate?.name || '模型服务'}`}
+        subtitle="填写 OpenAI 兼容端点；API Key 仅保存在本机密钥箱，不会上传。"
+        onClose={() => setEditor(null)}
+      >
+        <div className="provider-editor">
+          <section className="provider-editor-section">
+            <header className="provider-editor-section-head">
+              <span className="provider-editor-section-icon"><Server size={15} /></span>
+              <div><h3>服务信息</h3><p>用于区分不同服务商，并指向兼容 OpenAI 的接口地址。</p></div>
+            </header>
+            <div className="provider-editor-grid">
+              <div className="form-field">
+                <label htmlFor="provider-name">服务名称</label>
+                <input id="provider-name" value={editor.name} onChange={(e) => setEditor({ ...editor, name: e.target.value })} placeholder="我的百炼" />
+              </div>
+              <div className="form-field">
+                <label>服务类型</label>
+                <div className="provider-kind-pill"><EditorIcon size={14} /><span>{editorTemplate?.name || '自定义服务'}</span></div>
+              </div>
             </div>
-            {templateOf(editor.kind)?.docsUrl && <a className="docs-link" href={templateOf(editor.kind).docsUrl} target="_blank" rel="noreferrer"><ExternalLink size={11} />如何获取 API Key？</a>}
-          </div>
-          <div className="form-field">
-            <label>模型名 / 接入点 ID（每行一个）</label>
-            <textarea rows={4} value={editor.modelsText} onChange={(e) => setEditor({ ...editor, modelsText: e.target.value })} placeholder={'qwen-plus\nqwen-max'} />
-            <div className="provider-fetch-row">
-              <button type="button" className="secondary-button small" disabled={fetching} onClick={() => void fetchModels()}>{fetching ? <LoaderCircle size={13} className="spin" /> : <RefreshCw size={13} />}拉取模型清单</button>
-              <small>不支持 /models 接口的服务请手动填写</small>
+            <div className="form-field">
+              <label htmlFor="provider-baseurl">接口地址（Base URL）</label>
+              <input id="provider-baseurl" value={editor.baseURL} onChange={(e) => setEditor({ ...editor, baseURL: e.target.value })} placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1" />
+              <small className="provider-field-hint">以 http:// 或 https:// 开头，通常以 /v1 结尾；填写到接口根路径，不要带具体模型名。</small>
             </div>
-          </div>
-          <div className="form-field">
-            <label>当前使用模型</label>
-            <select value={editor.activeModelId} onChange={(e) => setEditor({ ...editor, activeModelId: e.target.value })}>
-              {parseModels(editor.modelsText).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </select>
-          </div>
-          <div className="form-grid compact-grid">
-            <div className="form-field"><label>temperature</label><input type="number" step="0.1" min="0" max="2" value={editor.temperature} onChange={(e) => setEditor({ ...editor, temperature: Number(e.target.value) })} /></div>
-            <div className="form-field"><label>max_tokens</label><input type="number" min="1" value={editor.maxTokens} onChange={(e) => setEditor({ ...editor, maxTokens: Number(e.target.value) })} /></div>
-          </div>
-          <p className="provider-template-help">{templateOf(editor.kind)?.help}</p>
+          </section>
+
+          <section className="provider-editor-section">
+            <header className="provider-editor-section-head">
+              <span className="provider-editor-section-icon"><KeyRound size={15} /></span>
+              <div><h3>身份验证</h3><p>密钥只写入系统密钥箱，界面与日志中不会出现明文。</p></div>
+            </header>
+            <div className="form-field">
+              <label htmlFor="provider-apikey">API Key {editor.editingId && !editor.clearApiKey && <span className="saved-label">已保存，留空则不修改</span>}{editor.clearApiKey && <span className="saved-label clearing">保存后清除</span>}</label>
+              <div className="secret-input">
+                <KeyRound size={15} />
+                <input id="provider-apikey" type="password" autoComplete="off" value={editor.apiKey} onChange={(e) => setEditor({ ...editor, apiKey: e.target.value, clearApiKey: false })} placeholder={isKeylessAllowed(editor.kind, editor.baseURL) ? '本地服务可留空' : 'sk-...'} />
+                {editor.editingId && <button type="button" title="清除已保存 Key" aria-label="清除已保存 Key" onClick={() => setEditor({ ...editor, clearApiKey: true, apiKey: '' })}><X size={14} /></button>}
+              </div>
+              <div className="provider-field-foot">
+                {editorTemplate?.docsUrl ? <a className="docs-link" href={editorTemplate.docsUrl} target="_blank" rel="noreferrer"><ExternalLink size={11} />如何获取 API Key？</a> : <span />}
+                <span>{isKeylessAllowed(editor.kind, editor.baseURL) ? '本机服务无需密钥' : '密钥保存在系统密钥箱'}</span>
+              </div>
+            </div>
+          </section>
+
+          <section className="provider-editor-section">
+            <header className="provider-editor-section-head">
+              <span className="provider-editor-section-icon"><Boxes size={15} /></span>
+              <div><h3>可用模型</h3><p>每行填写一个模型名或接入点 ID，至少填写一个。</p></div>
+            </header>
+            <div className="form-field">
+              <label htmlFor="provider-models">模型名 / 接入点 ID <span className="provider-count">{modelCount} 个</span></label>
+              <textarea id="provider-models" rows={4} value={editor.modelsText} onChange={(e) => setEditor({ ...editor, modelsText: e.target.value })} placeholder={'qwen-plus\nqwen-max'} />
+              <div className="provider-fetch-row">
+                <button type="button" className="secondary-button small" disabled={fetching} onClick={() => void fetchModels()}>{fetching ? <LoaderCircle size={13} className="spin" /> : <RefreshCw size={13} />}拉取模型清单</button>
+                <small>不支持 /models 接口的服务请手动填写</small>
+              </div>
+            </div>
+            <div className="form-field">
+              <label htmlFor="provider-active-model">默认使用模型</label>
+              <select id="provider-active-model" value={editor.activeModelId} disabled={!modelCount} onChange={(e) => setEditor({ ...editor, activeModelId: e.target.value })}>
+                {modelCount ? parseModels(editor.modelsText).map((m) => <option key={m.id} value={m.id}>{m.label}</option>) : <option value="">请先填写模型名</option>}
+              </select>
+              <small className="provider-field-hint">对话与 Agent 默认调用该模型，也可以在输入框的模型菜单中临时切换。</small>
+            </div>
+          </section>
+
+          <section className="provider-editor-section">
+            <header className="provider-editor-section-head">
+              <span className="provider-editor-section-icon"><SlidersHorizontal size={15} /></span>
+              <div><h3>生成参数</h3><p>控制回复的随机程度与长度上限，保持默认即可满足大多数任务。</p></div>
+            </header>
+            <div className="provider-param-grid">
+              <div className="provider-param">
+                <div className="provider-param-head"><label htmlFor="provider-temperature">temperature</label><output htmlFor="provider-temperature">{editor.temperature.toFixed(1)}</output></div>
+                <input id="provider-temperature" type="range" min="0" max="2" step="0.1" value={editor.temperature} onChange={(e) => setEditor({ ...editor, temperature: Number(e.target.value) })} />
+                <small className="provider-field-hint">越低越稳定、越高越发散；办公任务建议 0.2–0.5。</small>
+              </div>
+              <div className="form-field">
+                <label htmlFor="provider-maxtokens">max_tokens</label>
+                <input id="provider-maxtokens" type="number" min="1" value={editor.maxTokens} onChange={(e) => setEditor({ ...editor, maxTokens: Number(e.target.value) })} />
+                <small className="provider-field-hint">单次回复的 token 上限，常见 2048–8192。</small>
+              </div>
+            </div>
+          </section>
+
+          {editorTemplate?.help && <p className="provider-template-help"><Sparkles size={13} /><span>{editorTemplate.help}</span></p>}
+
           <div className="provider-editor-actions">
             <button className="secondary-button" disabled={testing} onClick={() => void runTest(editor)}>{testing ? <LoaderCircle size={15} className="spin" /> : <PlugZap size={15} />}测试连接</button>
             <div>

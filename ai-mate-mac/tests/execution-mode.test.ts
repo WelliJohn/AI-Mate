@@ -42,7 +42,7 @@ describe('达标一致性（三档模式的设定契约）', () => {
       expect(profile.parallelToolCalls).toBeLessThanOrEqual(12)
       expect(profile.historyTokenBudget).toBeGreaterThanOrEqual(4000)
       expect(profile.emptyRetries).toBeGreaterThanOrEqual(0)
-      expect(profile.summary.trim().length).toBeGreaterThan(0)
+      expect(profile.description.trim().length).toBeGreaterThan(0)
     }
   })
 

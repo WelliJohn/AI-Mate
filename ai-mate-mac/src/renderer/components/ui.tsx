@@ -7,7 +7,7 @@
  * Note: "AI Mate" and logo are trademarks, not licensed by Apache 2.0.
  */
 
-import type { ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { Bot, Check, ChevronRight, LoaderCircle, Sparkles, X } from 'lucide-react'
 import type { AgentDefinition, AgentId } from '@shared/types'
 
@@ -31,11 +31,70 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   </label>
 }
 
+// ===== 对话框无障碍与焦点管理 =====
+// 所有对话框共享一个栈：只有最顶层对话框响应 Esc / Tab，避免嵌套确认框把下层弹窗一起关掉。
+let dialogStack: string[] = []
+const FOCUSABLE = 'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])'
+
+/**
+ * 统一处理对话框的 Esc 关闭、Tab 焦点循环、打开时聚焦与关闭后焦点归还，
+ * 并在打开期间锁定 body 滚动（Electron 窗口内滚动穿透会造成背景页面跟着滚）。
+ */
+export function useDialogA11y(onClose: () => void): RefObject<HTMLElement | null> {
+  const stackId = useId()
+  const dialogRef = useRef<HTMLElement>(null)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+
+  useEffect(() => {
+    const node = dialogRef.current
+    if (!node) return
+    dialogStack.push(stackId)
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const focusable = () => Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((element) => element.offsetParent !== null || element === document.activeElement)
+    const frame = window.requestAnimationFrame(() => {
+      const preferred = node.querySelector<HTMLElement>('[data-autofocus]')
+      ;(preferred || focusable()[0] || node).focus()
+    })
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (dialogStack[dialogStack.length - 1] !== stackId) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        closeRef.current()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const items = focusable()
+      if (!items.length) { event.preventDefault(); node.focus(); return }
+      const first = items[0]
+      const last = items[items.length - 1]
+      const inside = node.contains(document.activeElement)
+      if (event.shiftKey && (!inside || document.activeElement === first)) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && (!inside || document.activeElement === last)) { event.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      document.removeEventListener('keydown', onKeyDown, true)
+      dialogStack = dialogStack.filter((item) => item !== stackId)
+      document.body.style.overflow = previousOverflow
+      if (previousFocus?.isConnected) previousFocus.focus()
+    }
+  }, [stackId])
+
+  return dialogRef
+}
+
 export function Modal({ title, subtitle, children, onClose, wide = false, className = '' }: { title: string; subtitle?: string; children: ReactNode; onClose: () => void; wide?: boolean; className?: string }) {
+  const titleId = useId()
+  const dialogRef = useDialogA11y(onClose)
   return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-    <section className={`modal ${wide ? 'modal-wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-label={title || '对话框'}>
+    <section ref={dialogRef} tabIndex={-1} className={`modal ${wide ? 'modal-wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : '对话框'}>
       {title
-        ? <header className="modal-header"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div><button className="icon-button modal-close-floating" onClick={onClose} aria-label="关闭"><X size={19} /></button></header>
+        ? <header className="modal-header"><div><h2 id={titleId}>{title}</h2>{subtitle && <p>{subtitle}</p>}</div><button className="icon-button modal-close-floating" onClick={onClose} aria-label="关闭"><X size={19} /></button></header>
         : <button className="icon-button modal-close-floating headless-close" onClick={onClose} aria-label="关闭"><X size={19} /></button>}
       <div className="modal-body">{children}</div>
     </section>

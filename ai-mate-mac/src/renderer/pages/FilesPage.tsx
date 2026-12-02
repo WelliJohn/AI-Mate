@@ -11,7 +11,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ArrowUp, File, FilePlus2, FileText, Folder, FolderOpen, HardDrive, LoaderCircle, MoreHorizontal, Save, X } from 'lucide-react'
 import type { FileEntry } from '@shared/types'
 import { Modal, PageHeader } from '../components/ui'
-import { fileManagerName } from '@shared/platform'
+import { fileManagerName, joinPath, parentOfPath, baseNameOfPath } from '@shared/platform'
 
 interface Props {
   roots: string[]
@@ -65,7 +65,7 @@ export default function FilesPage({ roots, defaultWorkspace, requestedDirectory,
   const create = async () => {
     if (!newName.trim()) return
     try {
-      const target = `${directory.replace(/\/$/, '')}/${newName.trim()}`
+      const target = joinPath(directory, newName.trim())
       await window.desktop.writeFile(target, newContent || `# ${newName.replace(/\.[^.]+$/, '')}\n`)
       setCreating(false); setNewContent(''); setNewName('未命名.md')
       notify('文本文件已创建')
@@ -76,12 +76,13 @@ export default function FilesPage({ roots, defaultWorkspace, requestedDirectory,
     const root = await window.desktop.chooseDirectory()
     if (root) { await onAddRoot(root); setDirectory(root); setSelected(null) }
   }
-  const parent = directory.split('/').slice(0, -1).join('/') || '/'
+  const parent = parentOfPath(directory)
+  const atRoot = parent === directory
   return <div className="page-container files-page">
     <PageHeader eyebrow="LOCAL WORKSPACE" title="工作区文件" description="查看、编辑和打开 Agent 交付物；所有访问均限制在授权目录。" action={<div className="header-actions"><button className="secondary-button" onClick={() => void chooseRoot()}><FolderOpen size={16} />授权目录</button><button className="primary-button" onClick={() => setCreating(true)}><FilePlus2 size={16} />新建文本</button></div>} />
     <div className="file-layout">
       <section className="file-browser">
-        <div className="file-location"><HardDrive size={16} /><select value={roots.includes(directory) ? directory : ''} onChange={(event) => { if (event.target.value) setDirectory(event.target.value) }}><option value="">自定义位置</option>{roots.map((root) => <option key={root} value={root}>{root.split('/').pop() || root}</option>)}</select><span title={directory}>{directory}</span>{!roots.includes(directory) && <button className="icon-button" onClick={() => setDirectory(parent)}><ArrowUp size={16} /></button>}</div>
+        <div className="file-location"><HardDrive size={16} /><select value={roots.includes(directory) ? directory : ''} onChange={(event) => { if (event.target.value) setDirectory(event.target.value) }}><option value="">自定义位置</option>{roots.map((root) => <option key={root} value={root}>{baseNameOfPath(root)}</option>)}</select><span title={directory}>{directory}</span>{!roots.includes(directory) && <button className="icon-button" disabled={atRoot} title="返回上级目录" aria-label="返回上级目录" onClick={() => setDirectory(parent)}><ArrowUp size={16} /></button>}</div>
         <div className="file-table-header"><span>名称</span><span>大小</span><span>修改时间</span><span /></div>
         <div className="file-table-body">{loading ? <div className="loading-state"><LoaderCircle className="spin" size={22} />正在读取目录</div> : entries.length === 0 ? <div className="empty-state compact"><Folder size={28} /><p>这个目录还是空的</p></div> : entries.map((entry) => <button className={`file-row ${selected?.path === entry.path ? 'selected' : ''}`} key={entry.path} onDoubleClick={() => void open(entry)} onClick={() => { if (entry.type === 'directory') { setDirectory(entry.path); setSelected(null) } else setSelected(entry) }}>
           <span className="file-name">{entry.type === 'directory' ? <Folder size={18} fill="#e0e7ff" /> : entry.name.endsWith('.md') ? <FileText size={18} /> : <File size={18} />}<span>{entry.name}</span></span><span>{entry.type === 'file' ? formatSize(entry.size) : '—'}</span><span>{new Date(entry.modifiedAt).toLocaleDateString('zh-CN')}</span><span className="row-actions"><MoreHorizontal size={16} /></span>

@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { Bot, Check, Clock3, FileText, Pencil, Play, Plus, Repeat2, Sparkles, Trash2, Users, WandSparkles, X } from 'lucide-react'
 import type { AgentMode, SkillDefinition, Workflow } from '@shared/types'
 import { Modal, PageHeader } from '../components/ui'
+import { useConfirm } from '../components/ConfirmDialog'
 
 interface Props {
   workflows: Workflow[]
@@ -27,9 +28,17 @@ export default function WorkflowsPage({ workflows, skills, onChange, onRun, noti
   const [running, setRunning] = useState<Workflow | null>(null)
   const [runInput, setRunInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const confirm = useConfirm()
 
   const remove = async (workflow: Workflow) => {
-    if (!window.confirm(`确定删除工作流「${workflow.name}」吗？`)) return
+    const ok = await confirm({
+      title: '删除这个工作流？',
+      message: `「${workflow.name}」将被永久删除。`,
+      detail: '已经执行过的任务与生成的文件不受影响。',
+      confirmLabel: '删除工作流',
+      danger: true,
+    })
+    if (!ok) return
     try {
       await window.desktop.deleteWorkflow(workflow.id)
       onChange(workflows.filter((item) => item.id !== workflow.id))

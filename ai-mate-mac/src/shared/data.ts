@@ -17,10 +17,8 @@ export const EXECUTION_MODES = ['fast', 'thinking', 'max'] as const satisfies re
 export interface ExecutionModeProfile {
   name: string
   englishName: string
-  /** 一句话说明，显示在输入框下方。 */
+  /** 一句话说明，用于模式按钮的悬浮提示。 */
   description: string
-  /** 选择该档位的主要权衡，用于悬浮提示。 */
-  tradeoff: string
   reasoningEffort: 'low' | 'medium' | 'high'
   /**
    * 实际下发给 OpenAI 兼容端点的 reasoning_effort。
@@ -40,8 +38,6 @@ export interface ExecutionModeProfile {
   retrievalVerifyThreshold: number
   /** 注入系统提示的执行风格说明。 */
   instructions: string
-  /** 输入框旁展示的两行摘要。 */
-  summary: string
 }
 
 export const EXECUTION_MODE_PROFILES: Record<ExecutionMode, ExecutionModeProfile> = {
@@ -49,7 +45,6 @@ export const EXECUTION_MODE_PROFILES: Record<ExecutionMode, ExecutionModeProfile
     name: '快速',
     englishName: 'Fast',
     description: '适合问答、总结和简单文档任务，优先快速给出结果。',
-    tradeoff: '最近 8 条消息（约 4 轮）· 60 秒等待 · 不做检索复核',
     reasoningEffort: 'low',
     providerReasoningEffort: 'low',
     historyLimit: 8,
@@ -59,13 +54,11 @@ export const EXECUTION_MODE_PROFILES: Record<ExecutionMode, ExecutionModeProfile
     parallelToolCalls: 6,
     retrievalVerifyThreshold: 0,
     instructions: '当前为快速模式。速度优先，简单任务直接完成；把相互独立的读取、检索、提取等只读操作合并到同一步并行发起，不要一次只查一个文件；只保留必要分析、工具调用和结果检查，不重复规划、检索或验证，不追求形式完整而增加无关步骤。',
-    summary: '最快出结果',
   },
   thinking: {
     name: '均衡',
     englishName: 'Thinking',
     description: '兼顾质量与效率，适合大多数日常办公任务。',
-    tradeoff: '最近 24 条消息（约 12 轮）· 120 秒等待 · 关键结论做一次复核',
     reasoningEffort: 'medium',
     providerReasoningEffort: 'medium',
     historyLimit: 24,
@@ -75,13 +68,11 @@ export const EXECUTION_MODE_PROFILES: Record<ExecutionMode, ExecutionModeProfile
     parallelToolCalls: 8,
     retrievalVerifyThreshold: 2,
     instructions: '当前为均衡模式。兼顾质量与效率，充分理解目标；相互独立的只读工具调用应在同一步并行发起以减少往返；按需分析和调用工具，对关键结果进行必要验证，避免无收益的重复操作。',
-    summary: '默认推荐',
   },
   max: {
     name: '极致',
     englishName: 'Max',
     description: '投入更充分的分析与检查，适合复杂方案和重要成果。',
-    tradeoff: '最近 40 条消息（约 20 轮）· 300 秒等待 · 交付前强制复核',
     reasoningEffort: 'high',
     providerReasoningEffort: 'high',
     historyLimit: 40,
@@ -91,7 +82,6 @@ export const EXECUTION_MODE_PROFILES: Record<ExecutionMode, ExecutionModeProfile
     parallelToolCalls: 10,
     retrievalVerifyThreshold: 1,
     instructions: '当前为极致模式。质量优先，充分分析复杂目标、约束和边界条件，合理安排执行步骤；独立只读调用可并行以节省时间；交付前主动验证结果的完整性、准确性和可用性，发现明确问题时应安全纠错并重新验证，但不要重复无效操作。',
-    summary: '最慢最细',
   },
 }
 

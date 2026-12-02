@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
-import { ArrowDown, BarChart3, Bot, BookmarkPlus, Bug, Check, ChevronDown, CircleAlert, Clock3, Copy, FileSpreadsheet, FileText, FolderOpen, LoaderCircle, Paperclip, Pencil, Plus, Presentation, RefreshCw, Search, ShieldAlert, Sparkles, SquareArrowOutUpRight, Trash2, Users, Volume2, VolumeX, Zap } from 'lucide-react'
+import { ArrowDown, BarChart3, Bot, BookmarkPlus, Bug, Check, ChevronDown, CircleAlert, Clock3, Copy, Download, FileSpreadsheet, FileText, FolderOpen, LoaderCircle, Paperclip, Pencil, Plus, Presentation, RefreshCw, Search, ShieldAlert, Sparkles, SquareArrowOutUpRight, Trash2, Users, Volume2, VolumeX, X, Zap } from 'lucide-react'
 import type { TemplateOutput } from '@shared/templates'
 import { templatesForMode, templatePrompt } from '@shared/templates'
 import type { Activity, AgentDefinition, AgentMode, Attachment, ExecutionMode, Message, ProviderProfile, Session, SkillDefinition, Subtask } from '@shared/types'
@@ -18,6 +18,8 @@ import { AgentAvatar } from './ui'
 import { MessageContent } from './MessageContent'
 import TaskSteps from './TaskSteps'
 import Composer from './Composer'
+import { useConfirm } from './ConfirmDialog'
+import { searchSessions } from '../session-search'
 import { fileManagerName } from '@shared/platform'
 
 interface Props {
@@ -59,9 +61,13 @@ export default function Workbench({ sessions, activeId, agents, activities, subt
   const dragDepth = useRef(0)
   const [query, setQuery] = useState('')
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(false)
+  const [titleDraft, setTitleDraft] = useState('')
+  const renameCancelled = useRef(false)
+  const confirm = useConfirm()
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null)
   const running = active?.status === 'running' || active?.status === 'planning'
-  const filtered = sessions.filter((session) => session.title.toLowerCase().includes(query.toLowerCase()))
+  const results = searchSessions(sessions, query)
   const allActivities = active ? (activities[active.id] !== undefined ? activities[active.id] : active.activityLog || []) : []
   const debugLogs = active ? [...new Map([...(active.activityLog || []), ...(activities[active.id] || [])].map((activity) => [activity.id, activity])).values()].sort((a, b) => a.createdAt - b.createdAt) : []
   const latestRunId = allActivities.at(-1)?.runId
@@ -86,6 +92,7 @@ export default function Workbench({ sessions, activeId, agents, activities, subt
     stickToBottom.current = true
     lastUserMessageRef.current = undefined
     setShowJump(false)
+    setRenaming(false)
     if ('speechSynthesis' in window) window.speechSynthesis.cancel()
     utteranceRef.current = null
     setSpeakingMessageId(null)
@@ -125,6 +132,41 @@ export default function Workbench({ sessions, activeId, agents, activities, subt
     const directory = await window.desktop.chooseDirectory()
     if (directory) await onUpdate(active.id, { workspace: directory })
   }
+  const startRename = () => {
+    if (!active) return
+    renameCancelled.current = false
+    setTitleDraft(active.title)
+    setRenaming(true)
+  }
+  const cancelRename = () => {
+    renameCancelled.current = true
+    setRenaming(false)
+  }
+  const commitRename = async () => {
+    if (!active) return
+    if (renameCancelled.current) { renameCancelled.current = false; return }
+    setRenaming(false)
+    const next = titleDraft.trim()
+    if (!next || next === active.title) return
+    await onUpdate(active.id, { title: next })
+  }
+  const exportConversation = async () => {
+    if (!active) return
+    try {
+      const target = await window.desktop.exportSession(active.id)
+      if (target) notify(`对话已导出到 ${target}`)
+    } catch (error) { notify(String(error), true) }
+  }
+  const requestDelete = async (session: Session) => {
+    const ok = await confirm({
+      title: '删除这条任务记录？',
+      message: `「${session.title}」的对话记录将从本机删除。`,
+      detail: '工作区中已经生成的文件不会被删除，此操作不可撤销。',
+      confirmLabel: '删除记录',
+      danger: true,
+    })
+    if (ok) await onDelete(session.id)
+  }
   const dropFiles = async (event: DragEvent) => {
     event.preventDefault()
     dragDepth.current = 0
@@ -163,13 +205,22 @@ export default function Workbench({ sessions, activeId, agents, activities, subt
   const fullAccess = active?.permissionMode === 'full'
   const togglePermissionMode = async () => {
     if (!active || running) return
-    if (!fullAccess && !window.confirm('完全访问模式将允许 Agent 直接执行越权和高风险操作，不再逐项询问，可能造成文件泄露、修改或删除；密钥、证书和凭证类敏感资源仍会默认拒绝。仅建议在可信任务中临时使用。确定开启吗？')) return
+    if (!fullAccess) {
+      const ok = await confirm({
+        title: '开启完全访问模式？',
+        message: 'Agent 将直接执行越权和高风险操作，不再逐项询问，可能造成文件泄露、修改或删除。',
+        detail: '密钥、证书和凭证类敏感资源仍会默认拒绝。仅建议在可信任务中临时使用。',
+        confirmLabel: '开启完全访问',
+        danger: true,
+      })
+      if (!ok) return
+    }
     await onUpdate(active.id, { permissionMode: fullAccess ? 'ask' : 'full' })
   }
   const hasDraggedFiles = (event: DragEvent) => Array.from(event.dataTransfer.types).includes('Files')
   return <div className="workbench">
-    <aside className="session-panel"><div className="session-panel-heading"><span>我的任务</span><button className="icon-button" aria-label="新建任务" title="新建任务" onClick={() => void onCreate()}><Plus size={17} /></button></div><div className="session-search"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索任务" /></div><div className="session-list">{filtered.length === 0 && <div className="session-empty"><Search size={20} /><strong>{query ? '没有找到相关任务' : '还没有办公任务'}</strong><span>{query ? '换个关键词试试' : '点击上方 +，开始第一项任务'}</span></div>}{filtered.map((session) => <button key={session.id} className={`session-item ${activeId === session.id ? 'active' : ''}`} onClick={() => onSelect(session.id)}><div className="session-item-top"><span className={`session-mode mode-${session.mode}`}>{modes.find((mode) => mode.id === session.mode)?.name}</span><time>{formatTime(session.updatedAt)}</time></div><strong>{session.title}</strong><div className="session-item-bottom"><span className={`run-state state-${session.status}`}>{session.status === 'running' || session.status === 'planning' ? <LoaderCircle className="spin" size={11} /> : session.status === 'completed' ? <Check size={11} /> : <Clock3 size={11} />}{statusName(session.status)}</span>{activeId === session.id && <span className="session-delete" onClick={(event) => { event.stopPropagation(); if (window.confirm('确定删除这个会话吗？工作区文件不会删除。')) void onDelete(session.id) }}><Trash2 size={13} /></span>}</div></button>)}</div><div className="local-data-note"><span className="status-dot" /><div>工作文件保存在本机<small>仅在你授权的目录中处理</small></div></div></aside>
-    {active ? <><main className="chat-panel" onDragEnter={(event) => { if (hasDraggedFiles(event)) { event.preventDefault(); dragDepth.current += 1; setDragging(true) } }} onDragOver={(event) => { if (hasDraggedFiles(event)) { event.preventDefault(); event.dataTransfer.dropEffect = running ? 'none' : 'copy' } }} onDragLeave={(event) => { if (hasDraggedFiles(event)) { dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false) } }} onDrop={(event) => void dropFiles(event)}>{dragging && <div className="chat-drop-overlay"><FolderOpen size={30} /><strong>{running ? '任务运行中，完成后可添加文件' : '松开鼠标，将文件添加到当前对话'}</strong><span>单个文件最大 25MB，最多 10 个文件</span></div>}<header className="chat-header"><div><h2>{active.title}</h2><div className="workspace-controls"><button className="workspace-button" title="在工作区文件中打开此目录" onClick={() => onOpenWorkspace(active.workspace)}><FolderOpen size={13} /><span>{active.workspace}</span></button><button className="workspace-edit" title="修改此对话的工作文件夹" onClick={() => void changeWorkspace()}><Pencil size={11} />修改<ChevronDown size={11} /></button></div></div><button className="icon-button" title="保存为工作流" disabled={!active.messages.some((message) => message.role === 'user')} onClick={() => void onSaveWorkflow(active)}><BookmarkPlus size={17} /></button></header><div className="mode-switcher">{modes.map((mode) => { const Icon = mode.icon; return <button key={mode.id} disabled={running} className={active.mode === mode.id ? 'active' : ''} onClick={() => void onUpdate(active.id, { mode: mode.id })} title={mode.description}><Icon size={14} />{mode.name}</button> })}</div>{fullAccess && <div className="full-access-notice"><ShieldAlert size={14} /><span>完全访问已开启，请谨慎授权可信任务；敏感资源仍默认拒绝。结束或切换会话后自动恢复默认询问模式。</span></div>}<div className="messages" ref={messagesRef} onScroll={handleMessagesScroll}>{active.messages.length === 0 ? <Welcome mode={active.mode} workspace={active.workspace} /> : <div className="message-list">{turns.map((turn, index) => <div className="conversation-turn" key={turn.user?.id || turn.responses[0]?.id || index}>{turn.user && <UserMessage message={turn.user} />}{(turn.responses.length > 0 || (index === turns.length - 1 && running)) && <ResponseGroup notify={notify} userMessageId={turn.user?.id} onRegenerate={(messageId) => onRegenerate(active.id, messageId)} speakingMessageId={speakingMessageId} onSpeak={speak} messages={turn.responses} agents={agents} activities={index === turns.length - 1 ? currentActivities : []} subtasks={index === turns.length - 1 ? currentSubtasks : []} startedAt={turn.user?.createdAt || turn.responses[0]?.createdAt || Date.now()} running={index === turns.length - 1 && Boolean(running)} onCopy={(content) => { void navigator.clipboard.writeText(content); notify('内容已复制') }} />}</div>)}</div>}</div>{running && <div className="live-step" role="status" aria-live="polite"><LoaderCircle size={14} className="spin" /><span>{currentStepLabel}</span></div>}<Composer skills={skills} providers={providers} currentModel={currentModel} onModelChange={onModelChange} onOpenModelSettings={onOpenModelSettings} executionMode={active.executionMode} permissionMode={fullAccess ? 'full' : 'ask'} onPermissionModeChange={() => void togglePermissionMode()} onExecutionModeChange={(executionMode) => void onUpdate(active.id, { executionMode })} sessionId={active.id} mode={active.mode} running={Boolean(running)} onSend={onSend} notify={notify} />{showJump && <button className="jump-latest" onClick={jumpToLatest}><ArrowDown size={14} />回到最新</button>}</main>{debugLogging && <DebugPanel logs={debugLogs} />}</> : <main className="no-session"><div><span className="no-session-symbol"><Sparkles size={28} /></span><span className="welcome-kicker">AI MATE 智能办公</span><h2>开始你的下一个工作成果</h2><p>新建任务后，可以上传资料、选择场景，或直接描述你的目标。</p><button className="primary-button" onClick={() => void onCreate()}><Plus size={16} />新建任务</button></div></main>}
+    <aside className="session-panel"><div className="session-panel-heading"><span>我的任务</span><button className="icon-button" aria-label="新建任务" title="新建任务" onClick={() => void onCreate()}><Plus size={17} /></button></div><div className="session-search"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索标题或对话内容" aria-label="搜索任务" />{query && <button className="session-search-clear" aria-label="清除搜索" title="清除搜索" onClick={() => setQuery('')}><X size={12} /></button>}</div><div className="session-list">{results.length === 0 && <div className="session-empty"><Search size={20} /><strong>{query ? '没有找到相关任务' : '还没有办公任务'}</strong><span>{query ? '试试搜索对话中出现过的关键词' : '点击上方 +，开始第一项任务'}</span></div>}{results.map(({ session, snippet }) => <div key={session.id} className={`session-item ${activeId === session.id ? 'active' : ''}`}><button className="session-open" title={session.title} aria-current={activeId === session.id ? 'true' : undefined} onClick={() => onSelect(session.id)}><div className="session-item-top"><span className={`session-mode mode-${session.mode}`}>{modes.find((mode) => mode.id === session.mode)?.name}</span><time>{formatTime(session.updatedAt)}</time></div><strong>{session.title}</strong>{snippet && <small className="session-match" title={snippet}>{snippet}</small>}<div className="session-item-bottom"><span className={`run-state state-${session.status}`}>{session.status === 'running' || session.status === 'planning' ? <LoaderCircle className="spin" size={11} /> : session.status === 'completed' ? <Check size={11} /> : <Clock3 size={11} />}{statusName(session.status)}</span></div></button>{activeId === session.id && <div className="session-item-actions"><button className="session-delete" aria-label={`删除任务 ${session.title}`} title="删除这条任务记录" onClick={() => void requestDelete(session)}><Trash2 size={13} /></button></div>}</div>)}</div><div className="local-data-note"><span className="status-dot" /><div>工作文件保存在本机<small>仅在你授权的目录中处理</small></div></div></aside>
+    {active ? <><main className="chat-panel" onDragEnter={(event) => { if (hasDraggedFiles(event)) { event.preventDefault(); dragDepth.current += 1; setDragging(true) } }} onDragOver={(event) => { if (hasDraggedFiles(event)) { event.preventDefault(); event.dataTransfer.dropEffect = running ? 'none' : 'copy' } }} onDragLeave={(event) => { if (hasDraggedFiles(event)) { dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false) } }} onDrop={(event) => void dropFiles(event)}>{dragging && <div className="chat-drop-overlay"><FolderOpen size={30} /><strong>{running ? '任务运行中，完成后可添加文件' : '松开鼠标，将文件添加到当前对话'}</strong><span>单个文件最大 25MB，最多 10 个文件</span></div>}<header className="chat-header"><div className="chat-heading">{renaming ? <div className="chat-title-editor"><input autoFocus data-autofocus maxLength={100} value={titleDraft} aria-label="任务名称" onChange={(event) => setTitleDraft(event.target.value)} onBlur={() => void commitRename()} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } if (event.key === 'Escape') { event.preventDefault(); cancelRename() } }} /><button className="icon-button" title="保存名称" aria-label="保存名称" onMouseDown={(event) => event.preventDefault()} onClick={() => void commitRename()}><Check size={15} /></button><button className="icon-button" title="取消重命名" aria-label="取消重命名" onMouseDown={(event) => event.preventDefault()} onClick={cancelRename}><X size={15} /></button></div> : <h2 className="chat-title" title={`${active.title}（双击可重命名）`} onDoubleClick={startRename}>{active.title}</h2>}<div className="workspace-controls"><button className="workspace-button" title="在工作区文件中打开此目录" onClick={() => onOpenWorkspace(active.workspace)}><FolderOpen size={13} /><span>{active.workspace}</span></button><button className="workspace-edit" title="修改此对话的工作文件夹" onClick={() => void changeWorkspace()}><Pencil size={11} />修改<ChevronDown size={11} /></button></div></div><div className="chat-header-actions"><button className="icon-button" title="重命名任务" aria-label="重命名任务" onClick={startRename}><Pencil size={16} /></button><button className="icon-button" title={running ? '任务执行完成后可导出对话' : '导出对话为 Markdown'} aria-label="导出对话" disabled={Boolean(running) || !active.messages.length} onClick={() => void exportConversation()}><Download size={17} /></button><button className="icon-button" title="保存为工作流" aria-label="保存为工作流" disabled={!active.messages.some((message) => message.role === 'user')} onClick={() => void onSaveWorkflow(active)}><BookmarkPlus size={17} /></button></div></header><div className="mode-switcher">{modes.map((mode) => { const Icon = mode.icon; return <button key={mode.id} disabled={running} className={active.mode === mode.id ? 'active' : ''} onClick={() => void onUpdate(active.id, { mode: mode.id })} title={mode.description}><Icon size={14} />{mode.name}</button> })}</div>{fullAccess && <div className="full-access-notice"><ShieldAlert size={14} /><span>完全访问已开启，请谨慎授权可信任务；敏感资源仍默认拒绝。结束或切换会话后自动恢复默认询问模式。</span></div>}<div className="messages" ref={messagesRef} onScroll={handleMessagesScroll}>{active.messages.length === 0 ? <Welcome mode={active.mode} workspace={active.workspace} /> : <div className="message-list">{turns.map((turn, index) => <div className="conversation-turn" key={turn.user?.id || turn.responses[0]?.id || index}>{turn.user && <UserMessage message={turn.user} />}{(turn.responses.length > 0 || (index === turns.length - 1 && running)) && <ResponseGroup notify={notify} userMessageId={turn.user?.id} onRegenerate={(messageId) => onRegenerate(active.id, messageId)} speakingMessageId={speakingMessageId} onSpeak={speak} messages={turn.responses} agents={agents} activities={index === turns.length - 1 ? currentActivities : []} subtasks={index === turns.length - 1 ? currentSubtasks : []} startedAt={turn.user?.createdAt || turn.responses[0]?.createdAt || Date.now()} running={index === turns.length - 1 && Boolean(running)} onCopy={(content) => { void navigator.clipboard.writeText(content); notify('内容已复制') }} />}</div>)}</div>}</div>{running && <div className="live-step" role="status" aria-live="polite"><LoaderCircle size={14} className="spin" /><span>{currentStepLabel}</span></div>}<Composer skills={skills} providers={providers} currentModel={currentModel} onModelChange={onModelChange} onOpenModelSettings={onOpenModelSettings} executionMode={active.executionMode} permissionMode={fullAccess ? 'full' : 'ask'} onPermissionModeChange={() => void togglePermissionMode()} onExecutionModeChange={(executionMode) => void onUpdate(active.id, { executionMode })} sessionId={active.id} mode={active.mode} running={Boolean(running)} onSend={onSend} notify={notify} />{showJump && <button className="jump-latest" onClick={jumpToLatest}><ArrowDown size={14} />回到最新</button>}</main>{debugLogging && <DebugPanel logs={debugLogs} />}</> : <main className="no-session"><div><span className="no-session-symbol"><Sparkles size={28} /></span><span className="welcome-kicker">AI MATE 智能办公</span><h2>开始你的下一个工作成果</h2><p>新建任务后，可以上传资料、选择场景，或直接描述你的目标。</p><button className="primary-button" onClick={() => void onCreate()}><Plus size={16} />新建任务</button></div></main>}
   </div>
 }
 

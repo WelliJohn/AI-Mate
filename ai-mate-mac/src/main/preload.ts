@@ -60,6 +60,7 @@ const api: DesktopAPI = {
   createSession: (mode) => ipcRenderer.invoke('session:create', mode),
   deleteSession: (id) => ipcRenderer.invoke('session:delete', id),
   closeSession: (id) => ipcRenderer.invoke('session:close', id),
+  exportSession: (id) => ipcRenderer.invoke('session:export', id),
   updateSession: (id, patch) => ipcRenderer.invoke('session:update', id, patch),
   sendMessage: (sessionId, input, attachments, skillIds) => ipcRenderer.invoke('agent:send', sessionId, input, attachments, skillIds),
   regenerateMessage: (sessionId, messageId) => ipcRenderer.invoke('agent:regenerate', sessionId, messageId),

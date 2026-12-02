@@ -32,6 +32,7 @@ import type { CredentialManager } from './credentials'
 import type { PermissionDialogManager } from './permission-dialog'
 import type { ProviderStore } from '../providers/provider-store'
 import { getPlatformAdapter } from '../platform'
+import { sessionExportFileName, sessionToMarkdown } from './session-export'
 
 export interface IpcContext {
   store: Store
@@ -121,6 +122,20 @@ export function registerCoreIpc(context: IpcContext): void {
     store.deleteSession(id)
   })
   ipcMain.handle('session:close', (_event, id: string) => orchestrator.closeSession(id))
+  ipcMain.handle('session:export', async (_event, id: string) => {
+    const win = context.getWindow()
+    if (!win) throw new Error('应用窗口尚未就绪')
+    const session = store.getSession(id)
+    if (!session.messages.length) throw new Error('当前会话还没有内容，暂无可导出的对话')
+    const result = await dialog.showSaveDialog(win, {
+      title: '导出对话为 Markdown',
+      defaultPath: path.join(app.getPath('downloads'), sessionExportFileName(session)),
+      filters: [{ name: 'Markdown', extensions: ['md'] }],
+    })
+    if (result.canceled || !result.filePath) return null
+    await fs.promises.writeFile(result.filePath, sessionToMarkdown(session), 'utf8')
+    return result.filePath
+  })
   ipcMain.handle('session:update', (_event, id: string, patch: Partial<Session>) => {
     if (patch.mode && !['chat', 'agent', 'team'].includes(patch.mode)) throw new Error('不支持的工作模式')
     if (patch.permissionMode && !['ask', 'full'].includes(patch.permissionMode)) throw new Error('不支持的权限模式')

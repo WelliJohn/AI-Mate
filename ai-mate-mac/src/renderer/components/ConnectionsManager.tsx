@@ -12,6 +12,7 @@ import { CheckCircle2, CircleAlert, Globe2, LoaderCircle, Pencil, Plug, PlugZap,
 import type { CredentialReference, CredentialState, McpServerConfig, McpServerDraft } from '@shared/types'
 import { credentialId } from '@shared/credentials'
 import { Modal, Toggle } from './ui'
+import { useConfirm } from './ConfirmDialog'
 import CredentialFields from './CredentialFields'
 
 interface Props {
@@ -28,6 +29,7 @@ const blank = (): McpServerConfig => ({ id: '', name: '', transport: 'stdio', co
 export default function ConnectionsManager({ servers, onChange, notify, embedded = false, credentials = [], onExpiryChange }: Props) {
   const [editing, setEditing] = useState<McpServerConfig | null>(null)
   const [testing, setTesting] = useState('')
+  const confirm = useConfirm()
   const save = async (server: McpServerConfig) => {
     try {
       const next = await window.desktop.saveMcpServer(server)
@@ -51,7 +53,14 @@ export default function ConnectionsManager({ servers, onChange, notify, embedded
     finally { setTesting('') }
   }
   const remove = async (server: McpServerConfig) => {
-    if (!window.confirm(`确定删除「${server.name}」吗？`)) return
+    const ok = await confirm({
+      title: '删除这个应用连接？',
+      message: `「${server.name}」的配置与已保存凭证将被移除。`,
+      detail: '后续任务将无法调用该服务提供的工具。',
+      confirmLabel: '删除连接',
+      danger: true,
+    })
+    if (!ok) return
     try { onChange(await window.desktop.deleteMcpServer(server.id)); notify('连接已删除') }
     catch (error) { notify(String(error), true) }
   }

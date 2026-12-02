@@ -17,6 +17,7 @@
 @import './mcp-connection.css';
 @import './providers.css';
 @import './responsive.css';
+@import './ux.css';
 
 :root {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
