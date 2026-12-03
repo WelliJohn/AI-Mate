@@ -86,16 +86,19 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 <div align="center">
 
-| 🔒 **隐私优先** | 🧩 **模型自由** | 🖥️ **双平台原生** | ⚡ **自动更新** |
+| 🔒 **隐私优先** | 🧩 **模型自由** | 🖥️ **双平台原生** | ⚡ **更新可控** |
 |:---:|:---:|:---:|:---:|
-| Key 经系统密钥箱加密<br>数据全程不出本机 | 10 家云端厂商 / Ollama<br>任意 OpenAI 兼容端点 | macOS + Windows<br>同一套源码同源构建 | 内置应用内更新<br>一键下载重启安装 |
+| Key 经系统密钥箱加密<br>数据全程不出本机 | 10 家云端厂商 / Ollama<br>任意 OpenAI 兼容端点 | macOS + Windows<br>同一套源码同源构建 | 签名版应用内更新<br>未签名预览版手动下载 |
 
 </div>
 
 ---
 
-## 📣 最近更新（v1.5.2）
+## 📣 最近更新（v1.5.3）
 
+- 🪫 **未签名预览版更新更安全**：自动识别 ad-hoc / 未签名构建，不再尝试注定失败的应用内安装，也不会在退出时自动安装；改为检查版本后打开发布页手动下载，更新卡片直接显示「未签名预览版」与更新说明（1.5.3）
+- 📘 **新增「安装与帮助」页**：内置 macOS Gatekeeper、Windows SmartScreen 处理步骤，可一键复制解除隔离命令，并提供更新方式、凭证失效恢复和问题反馈入口（1.5.3）
+- 🔑 **凭证失效可恢复**：未签名版本换签名后，旧的 API Key / MCP 凭证可能无法解密；现在模型服务页与全局横幅会明确提示并支持重新填写，启动不再中断，会话与文件不受影响（1.5.3）
 - 🪟 **Windows 与 macOS 深度对齐**：中文应用菜单、窗口/任务栏图标、完整快捷键与菜单项一次补齐；Windows 用户看到的交互与 macOS 保持一致（1.5.2）
 - 🧰 **Windows 命令执行修复**：PowerShell 脚本带 UTF-8 BOM，中文命令与中文路径不再乱码；子进程补齐系统环境变量，`git` / `npm` / `python` / PowerShell 均可正常启动（1.5.2）
 - 🐍 **Windows Python 修复**：`py` 启动器参数顺序修正为 `py -3 -B …`，仅安装 py 启动器的机器也能运行 `python_run`；自动识别用户级 Git 安装目录（1.5.2）
@@ -230,12 +233,12 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
-| `AI-Mate-1.5.2-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
-| `AI-Mate-1.5.2-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-Setup-1.5.2-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
-| `AI-Mate-Setup-1.5.2-arm64.exe` | Windows on ARM | ARM64 安装包 |
-| `AI-Mate-Portable-1.5.2-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-1.5.2-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `AI-Mate-1.5.3-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-1.5.3-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-Setup-1.5.3-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
+| `AI-Mate-Setup-1.5.3-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-1.5.3-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `AI-Mate-1.5.3-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
 | `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
 > macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如提示
@@ -252,12 +255,19 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 >
 > Windows 如出现 SmartScreen 提示，选择「更多信息 → 仍要运行」（未购买代码签名证书前的预期行为）。
 
-### 应用内自动更新
+### 应用内更新与手动下载
 
 应用内置基于 `electron-updater` 的更新器（MIT 许可）。在「偏好设置 → 关于产品 → 软件更新」中
-点击「检查更新」，发现新版本后可一键下载并在重启后安装；更新源即上方 GitHub Releases，
-全程不经过任何后台服务器。你也可以随时在 Releases 页面手动下载新版覆盖安装。
-Windows 绿色版（Portable）不支持应用内自动更新，请从 Releases 下载新版安装包覆盖当前目录。
+点击「检查更新」，更新源即上方 GitHub Releases，全程不经过任何后台服务器。
+
+- **已签名构建**（后续接入 Apple Developer ID / Windows 代码签名）：发现新版本后可一键下载并在重启后安装。
+- **未签名 / ad-hoc 预览版（当前默认）**：macOS 无法通过 Squirrel 的签名校验完成应用内安装，
+  应用只检查版本并显示更新说明，点击「打开发布页下载」手动下载 DMG 覆盖安装；
+  退出应用时也不会尝试自动安装。Windows NSIS 安装版仍可应用内更新，但会持续出现 SmartScreen 提示。
+- **Windows 绿色版（Portable）**：不支持应用内自动更新，请从 Releases 下载新版安装包覆盖当前目录。
+
+未签名预览版的 Gatekeeper / SmartScreen 步骤、解除隔离命令和凭证失效处理，均可在
+「偏好设置 → 安装与帮助」中查看。
 
 > **关于 Python 能力**：开源版本不内嵌 284MB 的 Python 运行时以减小体积。`python_run` /
 > `shell_exec` 中的 `python3` 会自动回退到系统 Python——macOS 推荐 `brew install python`，

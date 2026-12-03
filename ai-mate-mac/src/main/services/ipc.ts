@@ -20,7 +20,7 @@ import type { ModelClient } from '../agent/model'
 import { executeLocalTool } from '../tools/local'
 import { isSensitivePath, resolveAuthorizedPath } from './security'
 import { testModelProvider } from './model-test'
-import { decryptSecret, encryptSecret } from './safe-vault'
+import { decryptSecret, encryptSecret, isCredentialDecryptError } from './safe-vault'
 import type { WebhookChannel } from '../../shared/types'
 
 import type { TaskScheduler } from './scheduler'
@@ -85,7 +85,15 @@ async function copyAttachments(workspace: string, sources: string[]): Promise<At
 
 /** 无可用模型服务时统一报错，替代旧的登录守卫。 */
 function assertProviderReady(context: IpcContext): void {
-  const resolved = context.providers.resolveActiveSettings()
+  let resolved: ReturnType<IpcContext['providers']['resolveActiveSettings']>
+  try {
+    resolved = context.providers.resolveActiveSettings()
+  } catch (error) {
+    if (isCredentialDecryptError(error)) {
+      throw new Error('模型 API Key 已失效（常见于未签名预览版更新后签名变化，或系统钥匙串变化）。请到「设置 → 模型服务」重新填写 API Key。')
+    }
+    throw error
+  }
   if (!resolved) throw new Error('尚未配置模型服务，请先在「设置 → 模型服务」中添加百炼 / 腾讯云 / Kimi / 智谱 / 千帆 / Ollama 或网关')
 }
 

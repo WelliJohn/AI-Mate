@@ -817,3 +817,39 @@
   .provider-onboarding-modal .modal-body { padding: 20px 22px 24px; }
   .configuration-modal .settings-content { padding: 18px 20px; }
 }
+
+/* ---------- 密钥失效提示（未签名预览版更新 / 系统钥匙串变化） ---------- */
+.provider-key-warning {
+  display: flex;
+  gap: 11px;
+  padding: 14px 15px;
+  border: 1px solid #efd8b7;
+  border-radius: 10px;
+  background: #fff9ef;
+}
+.provider-key-warning > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #c07a1e;
+}
+.provider-key-warning strong {
+  display: block;
+  color: #8a5a1f;
+  font-size: 11px;
+}
+.provider-key-warning p {
+  margin: 5px 0 0;
+  color: #9b7a52;
+  font-size: 9px;
+  line-height: 1.75;
+}
+.provider-key-warning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+.key-badge.key-invalid {
+  color: #c05656;
+  font-weight: 600;
+}

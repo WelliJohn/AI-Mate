@@ -211,3 +211,16 @@
   .shortcut-grid { grid-template-columns: 1fr; }
   .confirm-modal { padding: 18px; }
 }
+
+/* ---------- 全局凭证提示：占据顶部空间时让页面自适应剩余高度 ---------- */
+.app-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.app-main > .workbench,
+.app-main > .page-container {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}

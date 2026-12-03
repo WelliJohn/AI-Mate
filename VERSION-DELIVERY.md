@@ -1,6 +1,6 @@
 # 社区开源版交付清单（VERSION-DELIVERY）
 
-版本目录：`01-community-core/`　当前版本：**1.5.2**
+版本目录：`01-community-core/`　当前版本：**1.5.3**
 交付形态：本地优先的 Electron 客户端（直连优先，macOS + Windows 同源）+ 可选的无状态模型网关
 许可模式：**Open Core 双许可 —— Apache License 2.0 + 商业许可（二选一）**
 
@@ -71,9 +71,9 @@ cd ai-mate-server && mvn test
 
 ## 6. 交付物
 
-- macOS 安装包：`ai-mate-mac/release/AI-Mate-1.5.2-arm64.dmg` / `-x64.dmg` 与同名 `.zip`
-  （ad-hoc 签名；正式分发建议 Developer ID 签名 + 公证）。
-- Windows 安装包：`AI-Mate-Setup-1.5.2-x64.exe`（NSIS）、`AI-Mate-Portable-1.5.2-x64.exe`
+- macOS 安装包：`ai-mate-mac/release/AI-Mate-1.5.3-arm64.dmg` / `-x64.dmg` 与同名 `.zip`
+  （当前为 ad-hoc 签名预览版：应用内只检查更新并引导手动下载，退出时不会自动安装；正式分发建议 Developer ID 签名 + 公证）。
+- Windows 安装包：`AI-Mate-Setup-1.5.3-x64.exe`（NSIS）、`AI-Mate-Portable-1.5.3-x64.exe`
   （绿色版）、Windows on ARM 的 `-arm64.exe`；更新清单 `latest.yml`。
   实际产物以 Windows CI（`release-client-windows.yml`）发布为准。
 - 应用内自动更新元数据：macOS `latest-mac.yml`、Windows `latest.yml`（含 SHA-512）。

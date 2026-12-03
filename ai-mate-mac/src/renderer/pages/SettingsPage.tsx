@@ -8,13 +8,14 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Bot, Cable, Check, ChevronRight, CircleAlert, Download, ExternalLink, FileKey, FolderLock, KeyRound, Keyboard, LoaderCircle, LockKeyhole, Mail, PlugZap, Plus, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Webhook as WebhookIcon, X } from 'lucide-react'
+import { Bot, BookOpen, Cable, Check, ChevronRight, CircleAlert, Download, ExternalLink, FileKey, FolderLock, KeyRound, Keyboard, LoaderCircle, LockKeyhole, Mail, PlugZap, Plus, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Webhook as WebhookIcon, X } from 'lucide-react'
 import type { AppSettings, CredentialReference, CredentialState, McpServerConfig, ProviderProfile, WebhookChannel } from '@shared/types'
 import { credentialId } from '@shared/credentials'
 import { PageHeader, Toggle } from '../components/ui'
 import ConnectionsManager from '../components/ConnectionsManager'
 import CredentialFields from '../components/CredentialFields'
 import ProviderPanel from '../components/ProviderPanel'
+import InstallHelp from '../components/InstallHelp'
 import UpdatePanel from '../components/UpdatePanel'
 import { keyStoreName, osDisplayName, hasCommandSandbox, modKeyLabel } from '@shared/platform'
 
@@ -33,7 +34,7 @@ interface Props {
   onProvidersChange?: (providers: ProviderProfile[], activeId?: string) => void
 }
 
-export type SettingsTab = 'providers' | 'basic' | 'connections' | 'security' | 'about'
+export type SettingsTab = 'providers' | 'basic' | 'connections' | 'security' | 'help' | 'about'
 
 export default function SettingsPage({ settings, version, onSave, onExportAudit, notify, embedded = false, initialTab = 'basic', mcpServers = [], onMcpChange = () => undefined, credentials = [], onExpiryChange, onProvidersChange }: Props) {
   const [tab, setTab] = useState<SettingsTab>(initialTab)
@@ -95,7 +96,7 @@ export default function SettingsPage({ settings, version, onSave, onExportAudit,
   const emailCredential = credentials.find((item) => item.id === credentialId('email'))
   return <div className={embedded ? 'settings-page settings-page-embedded' : 'page-container settings-page'}>
     {!embedded && <PageHeader eyebrow="PREFERENCES" title="设置" description="管理通知、工作区权限和本地数据。" />}
-    <div className="settings-layout"><nav className="settings-nav"><button className={`settings-nav-providers ${tab === 'providers' ? 'active' : ''}`} onClick={() => setTab('providers')}><Bot size={18} /><span>模型服务<small>百炼 / 腾讯云 / Kimi / 智谱 / 千帆 / Ollama</small></span><ChevronRight size={15} /></button><button className={tab === 'basic' ? 'active' : ''} onClick={() => setTab('basic')}><SlidersHorizontal size={18} /><span>基础设置<small>任务、显示与消息通知</small></span><ChevronRight size={15} /></button><button className={tab === 'connections' ? 'active' : ''} onClick={() => setTab('connections')}><Cable size={18} /><span>应用连接<small>企业系统与效率工具</small></span><ChevronRight size={15} /></button><button className={tab === 'security' ? 'active' : ''} onClick={() => setTab('security')}><ShieldCheck size={18} /><span>安全与权限<small>工作区、命令与审计</small></span><ChevronRight size={15} /></button><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}><Settings2 size={18} /><span>关于产品<small>版本与功能介绍</small></span><ChevronRight size={15} /></button></nav>
+    <div className="settings-layout"><nav className="settings-nav"><button className={`settings-nav-providers ${tab === 'providers' ? 'active' : ''}`} onClick={() => setTab('providers')}><Bot size={18} /><span>模型服务<small>百炼 / 腾讯云 / Kimi / 智谱 / 千帆 / Ollama</small></span><ChevronRight size={15} /></button><button className={tab === 'basic' ? 'active' : ''} onClick={() => setTab('basic')}><SlidersHorizontal size={18} /><span>基础设置<small>任务、显示与消息通知</small></span><ChevronRight size={15} /></button><button className={tab === 'connections' ? 'active' : ''} onClick={() => setTab('connections')}><Cable size={18} /><span>应用连接<small>企业系统与效率工具</small></span><ChevronRight size={15} /></button><button className={tab === 'security' ? 'active' : ''} onClick={() => setTab('security')}><ShieldCheck size={18} /><span>安全与权限<small>工作区、命令与审计</small></span><ChevronRight size={15} /></button><button className={tab === 'help' ? 'active' : ''} onClick={() => setTab('help')}><BookOpen size={18} /><span>安装与帮助<small>系统提示与凭证恢复</small></span><ChevronRight size={15} /></button><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}><Settings2 size={18} /><span>关于产品<small>版本与功能介绍</small></span><ChevronRight size={15} /></button></nav>
       <section className="settings-content">
         {tab === 'providers' && <ProviderPanel notify={notify} onChanged={(list, active) => onProvidersChange?.(list, active)} />}
         {tab === 'basic' && <>
@@ -136,6 +137,7 @@ export default function SettingsPage({ settings, version, onSave, onExportAudit,
           <div className="setting-group audit-group"><div><h3><FileKey size={17} />本地审计日志</h3><p>导出工具名称、参数摘要、执行状态和耗时，不包含模型 API Key。</p></div><button className="secondary-button" onClick={() => void onExportAudit()}><Download size={15} />导出审计</button></div>
           <div className="settings-actions"><button className="primary-button" disabled={saving} onClick={() => void save()}><Check size={16} />保存安全配置</button></div>
         </>}
+        {tab === 'help' && <InstallHelp version={version} />}
         {tab === 'about' && <div className="about-panel"><div className="about-logo"><SparklesMark /></div><h2>AI <span>Mate</span></h2><p>你的全能 AI 办公伙伴 · {osDisplayName()}</p><span className="version-badge">Version {version}</span><div className="architecture-card product-features"><div className="features-header"><div><span className="features-eyebrow">PRODUCT CAPABILITIES</span><h3>产品功能介绍</h3></div><span className="features-count">四大核心能力</span></div><p className="features-intro">将智能问答、资料理解、文档生产、团队协作和自动化执行集中在同一工作空间。</p><div className="features-grid"><div className="feature-card feature-chat"><div className="feature-card-top"><span className="feature-icon"><Bot size={19} /></span><span className="feature-number">01</span></div><strong>资料理解与智能问答</strong><p>阅读文档、表格与图片，围绕你的资料完成问答、总结、翻译、重点提炼和内容分析。</p></div><div className="feature-card feature-docs"><div className="feature-card-top"><span className="feature-icon"><FileKey size={19} /></span><span className="feature-number">02</span></div><strong>办公文档与文件处理</strong><p>支持 Word、PPT、Excel、PDF 等常用格式的生成、编辑、内容提取与批量处理，并提供可直接使用的结果文件。</p></div><div className="feature-card feature-agents"><div className="feature-card-top"><span className="feature-icon"><Cable size={19} /></span><span className="feature-number">03</span></div><strong>AI 团队协作与技能扩展</strong><p>根据任务需要组合研究、分析、写作、开发与审查等专长，也可通过技能中心持续扩展更多办公能力。</p></div><div className="feature-card feature-security"><div className="feature-card-top"><span className="feature-icon"><ShieldCheck size={19} /></span><span className="feature-number">04</span></div><strong>自动化与安心使用</strong><p>支持定时任务和钉钉、邮箱、飞书结果通知；文件访问由你授权，重要操作可逐项确认，成果与任务记录清晰可查。</p></div></div></div><UpdatePanel version={version} /><div className="privacy-note"><LockKeyhole size={18} /><span>工作文件、会话与偏好设置保存在本机，仅在处理任务时访问你授权的内容。</span></div><button className="text-button" onClick={() => notify(`当前版本：AI Mate ${version}`)}><ExternalLink size={14} />查看当前版本</button></div>}
       </section>
     </div>

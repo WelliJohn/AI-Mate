@@ -71,12 +71,29 @@ export class ProviderStore {
     return `${VAULT_PREFIX}${id}`
   }
 
+  /**
+   * 读取时补上运行时状态：密钥条目是否存在、是否可解密。
+   * `keyInvalid` 不落盘，每次读取按当前系统密钥箱重新计算，签名变化后能立即暴露。
+   */
+  private decorate(profile: ProviderProfile): ProviderProfile {
+    const encrypted = vault.get(this.vaultKey(profile.id))
+    if (!encrypted) return { ...profile, hasApiKey: false, keyInvalid: false }
+    let keyInvalid = false
+    try {
+      decryptSecret(encrypted, '模型 API Key')
+    } catch {
+      keyInvalid = true
+    }
+    return { ...profile, hasApiKey: true, keyInvalid }
+  }
+
   list(): ProviderProfile[] {
-    return this.read().profiles
+    return this.read().profiles.map((profile) => this.decorate(profile))
   }
 
   get(id: string): ProviderProfile | undefined {
-    return this.read().profiles.find((item) => item.id === id)
+    const profile = this.read().profiles.find((item) => item.id === id)
+    return profile ? this.decorate(profile) : undefined
   }
 
   activeId(): string | undefined {
@@ -87,9 +104,10 @@ export class ProviderStore {
     const registry = this.read()
     if (registry.activeProviderId) {
       const found = registry.profiles.find((item) => item.id === registry.activeProviderId)
-      if (found) return found
+      if (found) return this.decorate(found)
     }
-    return registry.profiles[0]
+    const fallback = registry.profiles[0]
+    return fallback ? this.decorate(fallback) : undefined
   }
 
   setActive(id: string): ProviderProfile {
@@ -221,12 +239,7 @@ export class ProviderStore {
   private secretCache = new Map<string, { generation: number; value?: string }>()
 
   private hasVaultSecret(id: string): boolean {
-    if (!isEncryptionAvailable()) return false
-    try {
-      return Boolean(decryptSecret(vault.get(this.vaultKey(id)), '模型 API Key'))
-    } catch {
-      return false
-    }
+    return Boolean(vault.get(this.vaultKey(id)))
   }
 
   private persistApiKey(id: string, draft: ProviderDraft): void {

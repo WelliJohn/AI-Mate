@@ -8,17 +8,30 @@
  */
 
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Download, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react'
+import { CheckCircle2, Download, ExternalLink, LoaderCircle, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react'
 import type { UpdateState } from '@shared/types'
 
 const INITIAL: UpdateState = { status: 'idle', message: '' }
 
-// 关于产品页内的应用更新卡片：检查 GitHub Releases 上的新版本，确认后下载并重启安装。
+// 关于产品页内的应用更新卡片：检查 GitHub Releases 上的新版本。
+// 已签名构建可应用内下载安装；未签名 / ad-hoc 预览版只检查版本并引导到发布页手动下载。
 export default function UpdatePanel({ version }: { version: string }) {
   const [state, setState] = useState<UpdateState>(INITIAL)
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => window.desktop.onUpdateState(setState), [])
+  useEffect(() => {
+    const unsubscribe = window.desktop.onUpdateState(setState)
+    let mounted = true
+    // 启动时的签名检测结果可能早于本组件挂载，主动拉取一次以正确展示「未签名预览版」标识。
+    window.desktop.getBuildTrust()
+      .then((trust) => {
+        if (mounted) setState((current) => ({ ...current, mode: trust.manualUpdate ? 'manual' : 'auto', unsigned: !trust.signed }))
+      })
+      .catch(() => undefined)
+    return () => { mounted = false; unsubscribe() }
+  }, [])
+
+  const manual = state.mode === 'manual'
 
   async function check(): Promise<void> {
     setBusy(true)
@@ -38,6 +51,10 @@ export default function UpdatePanel({ version }: { version: string }) {
     }
   }
 
+  async function openRelease(): Promise<void> {
+    await window.desktop.openReleasePage(state.version)
+  }
+
   const statusIcon = {
     checking: <LoaderCircle size={16} className="spin" />,
     downloading: <LoaderCircle size={16} className="spin" />,
@@ -49,17 +66,25 @@ export default function UpdatePanel({ version }: { version: string }) {
   }[state.status]
 
   return (
-    <div className={`update-card update-${state.status}`}>
+    <div className={`update-card update-${state.status} ${manual ? 'update-manual' : ''}`}>
       <div className="update-card-head">
         <div className="update-card-title">
           <span className="update-icon">{statusIcon}</span>
           <div>
-            <strong>软件更新</strong>
+            <strong>
+              软件更新
+              {manual && <span className="update-badge"><ShieldAlert size={11} />{state.unsigned ? '未签名预览版' : '手动更新'}</span>}
+            </strong>
             <p>{state.message || `当前版本 ${version}，可手动检查新版本。`}</p>
           </div>
         </div>
         <div className="update-actions">
-          {state.status === 'available' && (
+          {state.status === 'available' && manual && (
+            <button className="primary-button" onClick={() => void openRelease()}>
+              <ExternalLink size={15} />打开发布页下载
+            </button>
+          )}
+          {state.status === 'available' && !manual && (
             <button className="primary-button" disabled={busy} onClick={download}>
               <Download size={15} />下载更新
             </button>
@@ -83,6 +108,17 @@ export default function UpdatePanel({ version }: { version: string }) {
         <div className="update-progress-bar">
           <div className="update-progress-fill" style={{ width: `${state.progress ?? 0}%` }} />
         </div>
+      )}
+      {state.releaseNotes && (state.status === 'available' || state.status === 'downloaded') && (
+        <div className="update-notes">
+          <strong>更新内容</strong>
+          <pre>{state.releaseNotes.length > 600 ? `${state.releaseNotes.slice(0, 600)}…` : state.releaseNotes}</pre>
+        </div>
+      )}
+      {manual && state.status !== 'downloading' && (
+        <p className="update-manual-hint">
+          当前构建未使用正式代码签名，更新需手动下载安装包覆盖安装。macOS 如提示「已损坏」，请在系统设置 → 隐私与安全性中选择「仍要打开」，或参考「偏好设置 → 安装与帮助」。
+        </p>
       )}
     </div>
   )

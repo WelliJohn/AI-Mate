@@ -45,8 +45,17 @@ describe('credential lifecycle', () => {
     restarted.stop()
   })
 
-  it('marks explicit authentication failures and clears them after reconfiguration', () => {
+  it('解密失败直接标记失效，不依赖鉴权错误文案', () => {
     const manager = new CredentialManager(store, () => undefined)
+    const reference = { kind: 'model' as const, name: '百炼' }
+    manager.markValid(reference)
+    manager.markInvalid(reference, new Error('本地模型 API Key 已失效（签名或钥匙串变化），请重新配置'))
+    expect(manager.list()[0]).toMatchObject({ status: 'expired', reason: expect.stringContaining('重新配置') })
+    manager.markConfigured(reference)
+    expect(manager.list()[0]).toMatchObject({ status: 'unknown', reason: undefined })
+  })
+
+  it('marks explicit authentication failures and clears them after reconfiguration', () => {    const manager = new CredentialManager(store, () => undefined)
     const reference = { kind: 'mcp' as const, resourceId: 'server-one', name: '企业知识库' }
     manager.markValid(reference)
     manager.markAuthError(reference, 'HTTP 401: token=[REDACTED]')

@@ -10,6 +10,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   AppSettings,
+  BuildTrust,
   CredentialState,
   DesktopAPI,
   McpServerConfig,
@@ -123,6 +124,8 @@ const api: DesktopAPI = {
   downloadUpdate: (): Promise<UpdateState> => ipcRenderer.invoke('app:download-update'),
   quitAndInstall: (): Promise<void> => ipcRenderer.invoke('app:quit-and-install'),
   onUpdateState: (callback: (state: UpdateState) => void) => subscribe<UpdateState>('app:update-state', callback),
+  getBuildTrust: (): Promise<BuildTrust> => ipcRenderer.invoke('app:build-trust'),
+  openReleasePage: (version?: string): Promise<void> => ipcRenderer.invoke('app:open-release-page', version),
 }
 
 contextBridge.exposeInMainWorld('desktop', api)

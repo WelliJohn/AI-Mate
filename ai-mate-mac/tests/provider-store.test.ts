@@ -86,8 +86,22 @@ describe('ProviderStore 注册表', () => {
     expect(resolved?.apiKey).toBe('sk-test')
   })
 
-  it('Ollama 免 Key 也能创建并解析', () => {
+  it('密钥无法解密时标记 keyInvalid，并保留 hasApiKey 供编辑页提示', () => {
     const store = new ProviderStore(root)
+    const created = store.create(draft())
+    decryptString.mockImplementation(() => { throw new Error('Error while decrypting the ciphertext provided to safeStorage.decryptString') })
+    const [profile] = store.list()
+    expect(profile).toMatchObject({ id: created.id, hasApiKey: true, keyInvalid: true })
+    expect(() => store.resolveApiKey(created.id)).toThrow(/模型 API Key/)
+    expect(() => store.resolveActiveSettings()).toThrow(/模型 API Key/)
+    // 重新提供明文 Key 后恢复
+    store.update(created.id, draft({ id: created.id, apiKey: 'sk-new' }))
+    decryptString.mockImplementation((buf: Buffer) => Buffer.from(buf).toString('utf8').replace(/^enc:/, ''))
+    expect(store.list()[0]).toMatchObject({ hasApiKey: true, keyInvalid: false })
+    expect(store.resolveApiKey(created.id)).toBe('sk-new')
+  })
+
+  it('Ollama 免 Key 也能创建并解析', () => {    const store = new ProviderStore(root)
     const ollama = store.create(draft({
       name: '本地 Ollama',
       kind: 'ollama',

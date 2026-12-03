@@ -24,7 +24,7 @@ import { sendScheduleEmail } from './services/mailer'
 import { assertNotificationVerified, sendScheduleWebhook } from './services/notifications'
 import { CredentialManager, isCredentialAuthError } from './services/credentials'
 import { PermissionDialogManager } from './services/permission-dialog'
-import { decryptSecret } from './services/safe-vault'
+import { decryptSecret, isCredentialDecryptError } from './services/safe-vault'
 import { ProviderStore, initProviderVault } from './providers/provider-store'
 import { registerProviderIpc } from './providers/provider-ipc'
 import { migrateLegacyProviders } from './providers/migration'
@@ -192,14 +192,27 @@ app.whenReady().then(async () => {
     appLogger?.warn('[providers] 旧配置迁移失败（已忽略）', error)
   }
   // 把激活 provider 同步为既有 Agent 管线消费的 provider 镜像。
+  // 未签名预览版更新后系统密钥箱可能无法解密旧密文，此时保留已保存的设置，等用户重填 Key。
   const syncActiveProviderToSettings = () => {
-    const resolved = providers.resolveActiveSettings()
-    if (resolved) store.syncActiveProvider(resolved.settings)
+    try {
+      const resolved = providers.resolveActiveSettings()
+      if (resolved) store.syncActiveProvider(resolved.settings)
+    } catch (error) {
+      if (isCredentialDecryptError(error)) {
+        appLogger?.warn('[providers] 模型 API Key 无法解密，等待用户在设置中重新填写', error)
+        return
+      }
+      throw error
+    }
   }
   syncActiveProviderToSettings()
   mcp = new McpManager({
     onSuccess: (server) => credentials.markValid({ kind: 'mcp', resourceId: server.id, name: server.name }),
-    onError: (server, error) => { if (isCredentialAuthError(error)) credentials.markAuthError({ kind: 'mcp', resourceId: server.id, name: server.name }, error) },
+    onError: (server, error) => {
+      const reference = { kind: 'mcp' as const, resourceId: server.id, name: server.name }
+      if (isCredentialDecryptError(error)) credentials.markInvalid(reference, error)
+      else if (isCredentialAuthError(error)) credentials.markAuthError(reference, error)
+    },
   })
   const emit = (event: RunEvent) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('agent:event', event)
@@ -207,10 +220,17 @@ app.whenReady().then(async () => {
   // ModelClient 连接池：同配置复用实例，避免每次补全都重新建连并解密钥匙串。
   const modelPool = createModelClientPool({
     resolve: () => {
-      const resolved = providers.resolveActiveSettings()
-      // 每次取最新激活镜像，保证用户在设置中切换后立即生效。
-      if (resolved) store.syncActiveProvider(resolved.settings)
-      return resolved
+      try {
+        const resolved = providers.resolveActiveSettings()
+        // 每次取最新激活镜像，保证用户在设置中切换后立即生效。
+        if (resolved) store.syncActiveProvider(resolved.settings)
+        return resolved
+      } catch (error) {
+        if (isCredentialDecryptError(error)) {
+          credentials.markInvalid({ kind: 'model', name: providers.active()?.name || '模型服务' }, error)
+        }
+        throw error
+      }
     },
     onAuthFailure: (settings, message) => credentials.markAuthError({ kind: 'model', name: settings.name }, message),
     onSuccess: (settings) => credentials.markValid({ kind: 'model', name: settings.name }),
@@ -234,7 +254,12 @@ app.whenReady().then(async () => {
       if (channel === 'email') {
         const email = settings.email
         let password = ''
-        if (email.passwordEncrypted) password = decryptSecret(email.passwordEncrypted, '邮箱授权码')
+        try {
+          if (email.passwordEncrypted) password = decryptSecret(email.passwordEncrypted, '邮箱授权码')
+        } catch (error) {
+          if (isCredentialDecryptError(error)) credentials.markInvalid({ kind: 'email', name: email.user || 'SMTP 邮箱' }, error)
+          throw error
+        }
         try {
           await sendScheduleEmail(email, password, {
             subject: '【AI Mate 定时任务】' + task.name,

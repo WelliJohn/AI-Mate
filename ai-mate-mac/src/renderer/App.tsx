@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Blocks, Bot, CheckCircle2, CircleAlert, FolderLock, LoaderCircle, MessageSquareText, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Settings2, ShieldCheck, Sparkles, Workflow, X, CalendarClock } from 'lucide-react'
+import { Blocks, Bot, CheckCircle2, CircleAlert, FolderLock, LoaderCircle, MessageSquareText, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Settings2, ShieldAlert, ShieldCheck, Sparkles, Workflow, X, CalendarClock } from 'lucide-react'
 import type { Activity, AgentMode, AppSettings, BootstrapData, CredentialReference, CredentialState, NotificationChannel, PermissionDecision, PermissionPromptRequest, ProviderProfile, RunEvent, Session, Subtask, Workflow as WorkflowType } from '@shared/types'
 import { Logo, Modal } from './components/ui'
 import { mergeSessionMetadata } from '@shared/data'
@@ -55,6 +55,7 @@ export default function App() {
   const [subtasks, setSubtasks] = useState<Record<string, Subtask[]>>({})
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
   const [showOnboarding, setShowOnboarding] = useState(false)
+  const [credentialNoticeDismissed, setCredentialNoticeDismissed] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [toast, setToast] = useState<{ text: string; error: boolean; settingsTab?: SettingsTab } | null>(null)
   const [permissionRequest, setPermissionRequest] = useState<PermissionPromptRequest | null>(null)
@@ -280,6 +281,12 @@ export default function App() {
   const navItems = [...navigation, ...resources]
   const activeProvider = providers.find((p) => p.id === (data.activeProviderId || providers[0]?.id)) || providers[0]
   const activeModelLabel = activeProvider?.models.find((m) => m.id === (activeProvider.activeModelId || m.id))?.label || activeProvider?.activeModelId || '未配置模型'
+  const invalidProviders = providers.filter((provider) => provider.keyInvalid)
+  const expiredCredentials = data.credentials.filter((credential) => credential.status === 'expired')
+  const showCredentialNotice = !credentialNoticeDismissed && (invalidProviders.length > 0 || expiredCredentials.length > 0)
+  const credentialTarget: SettingsTab = invalidProviders.length
+    ? 'providers'
+    : expiredCredentials.some((credential) => credential.kind === 'email') ? 'basic' : 'connections'
 
   return <div className={`app-shell ui-font-${data.settings.uiFontSize} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
     <div className="titlebar"><span>{currentNav?.name || (view === 'settings' ? '设置' : '')}</span><div>AI Mate</div></div>
@@ -310,6 +317,17 @@ export default function App() {
       </div>
     </aside>
     <div className="app-main">
+      {showCredentialNotice && <div className="app-credential-notice" role="alert">
+        <ShieldAlert size={17} />
+        <div>
+          <strong>{invalidProviders.length > 0 ? `${invalidProviders.length} 个模型 API Key 已失效` : `${expiredCredentials.length} 个应用凭证已过期或失效`}</strong>
+          <p>{invalidProviders.length > 0
+            ? '常见于未签名预览版更新后签名变化，或系统钥匙串变化。已保存的密文无法解密，请重新填写 API Key；会话和文件不受影响。'
+            : '重新配置后即可继续使用，已保存的会话和文件不受影响。'}</p>
+        </div>
+        <button className="secondary-button small" onClick={() => setSettingsTab(credentialTarget)}>去处理</button>
+        <button className="icon-button" aria-label="关闭凭证提示" title="关闭提示" onClick={() => setCredentialNoticeDismissed(true)}><X size={15} /></button>
+      </div>}
       {view === 'workbench' && <Workbench sessions={data.sessions} activeId={activeId} agents={data.agents} skills={data.skills} providers={providers} currentModel={currentModel} onModelChange={changeModel} onOpenModelSettings={() => setSettingsTab('providers')} activities={activities} subtasks={subtasks} onSelect={(id) => void selectSession(id)} onCreate={createSession} onDelete={deleteSession} onUpdate={updateSession} onSend={(id, input, attachments, skillIds) => window.desktop.sendMessage(id, input, attachments, skillIds)} onRegenerate={regenerateMessage} debugLogging={data.settings.debugLogging} onOpenWorkspace={(p) => { setFileLocation(p); setView('files') }} onSaveWorkflow={saveAsWorkflow} notify={notify} />}
       {view === 'workflows' && <WorkflowsPage workflows={data.workflows} skills={data.skills} onChange={(workflows) => setData({ ...data, workflows })} onRun={runWorkflow} notify={notify} />}
       {view === 'schedules' && <SchedulesPage defaultWorkspace={data.defaultWorkspace} settings={data.settings} onConfigureNotifications={configureNotifications} notify={notify} />}

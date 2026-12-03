@@ -77,8 +77,23 @@ export class CredentialManager {
     return this.save( { ...this.state(reference, previous), status: 'valid', lastValidatedAt: this.now(), reason: undefined, updatedAt: this.now() })
   }
 
-  markAuthError(reference: CredentialReference, error: unknown): CredentialState[] {
-    // 精准命中：只有确属鉴权失败的错误才把凭证标记为失效，避免无关 TOKEN
+  /**
+   * 凭证密文无法解密（签名变化 / 钥匙串变化 / 密文损坏）。
+   * 与鉴权失败不同，这类问题重试网络没有意义，必须重新填写凭证，因此不做错误文案匹配。
+   */
+  markInvalid(reference: CredentialReference, error: unknown): CredentialState[] {
+    const states = this.store.getCredentialStates()
+    const previous = states.find((item) => item.id === credentialId(reference.kind, reference.resourceId))
+    const reason = String(redactSensitive(error instanceof Error ? error.message : String(error))).slice(0, 500)
+    return this.save({
+      ...this.state(reference, previous),
+      status: 'expired',
+      reason: reason || '本地凭证已失效，请重新填写',
+      updatedAt: this.now(),
+    })
+  }
+
+  markAuthError(reference: CredentialReference, error: unknown): CredentialState[] {    // 精准命中：只有确属鉴权失败的错误才把凭证标记为失效，避免无关 TOKEN
     // （用量、限流、max_tokens 参数等）误伤正常凭证。调用方已先行判断，
     // 这里再兜底一次，保证该方法本身的契约安全。
     if (!isCredentialAuthError(error)) return this.list()

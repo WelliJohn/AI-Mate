@@ -14,6 +14,7 @@ import type {
   ProviderProfile,
   ProviderTemplate,
 } from './provider-types'
+import type { DesktopPlatform } from './platform'
 
 export type {
   ProviderKind,
@@ -715,6 +716,21 @@ export interface DesktopAPI {
   downloadUpdate(): Promise<UpdateState>
   quitAndInstall(): Promise<void>
   onUpdateState(callback: (state: UpdateState) => void): () => void
+  /** 当前构建的签名与更新能力；仅设置页/帮助页按需读取，避免启动时阻塞。 */
+  getBuildTrust(): Promise<BuildTrust>
+  /** 打开发布页（手动更新下载入口）。version 省略时跳转 latest。 */
+  openReleasePage(version?: string): Promise<void>
+}
+
+/** 当前构建的签名状态：未签名 / ad-hoc 构建无法用 Squirrel.Mac 完成应用内安装。 */
+export interface BuildTrust {
+  platform: DesktopPlatform
+  /** 是否带有效代码签名（macOS Developer ID / Windows Authenticode）。 */
+  signed: boolean
+  /** macOS 是否为 ad-hoc 签名。 */
+  adhoc: boolean
+  /** 是否只能手动下载安装包更新（未签名或 ad-hoc 的 macOS 构建）。 */
+  manualUpdate: boolean
 }
 
 /** 应用内更新的状态快照，由主进程 electron-updater 驱动，渲染层只读展示。 */
@@ -723,6 +739,14 @@ export interface UpdateState {
   message: string
   version?: string
   progress?: number
+  /** auto=应用内下载安装；manual=只检查版本并引导到发布页下载（未签名预览版）。 */
+  mode?: 'auto' | 'manual'
+  /** 当前构建未签名（预览版标识）。 */
+  unsigned?: boolean
+  /** 新版本更新说明（来自 latest.yml / release notes）。 */
+  releaseNotes?: string
+  /** 手动更新时打开发布页的地址。 */
+  downloadUrl?: string
 }
 
 declare global {

@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Bot, Boxes, Brain, Check, Cloud, Cloudy, Cpu, ExternalLink, KeyRound, LoaderCircle, MessageCircle, Minimize2, Moon, Network, PlugZap, Plus, RefreshCw, Sailboat, Server, SlidersHorizontal, Smartphone, Sparkles, Trash2, X, Zap } from 'lucide-react'
+import { Bot, Boxes, Brain, Check, CircleAlert, Cloud, Cloudy, Cpu, ExternalLink, KeyRound, LoaderCircle, MessageCircle, Minimize2, Moon, Network, PlugZap, Plus, RefreshCw, Sailboat, Server, SlidersHorizontal, Smartphone, Sparkles, Trash2, X, Zap } from 'lucide-react'
 import type { ProviderDraft, ProviderHealth, ProviderProfile, ProviderTemplate, ProviderModel, ProviderKind } from '@shared/types'
 import { isKeylessAllowed } from '@shared/provider-types'
 import { Modal } from './ui'
@@ -146,7 +146,9 @@ export default function ProviderPanel({ notify, onChanged }: Props) {
     if (!models.length) return '至少填写一个模型名'
     const needKey = !isKeylessAllowed(state.kind, state.baseURL)
     const existing = state.editingId ? providers.find((p) => p.id === state.editingId) : undefined
-    const willHaveKey = state.clearApiKey ? false : (state.apiKey.trim() ? true : Boolean(existing?.hasApiKey))
+    const hasUsableKey = Boolean(existing?.hasApiKey && !existing.keyInvalid)
+    const willHaveKey = state.clearApiKey ? false : (state.apiKey.trim() ? true : hasUsableKey)
+    if (needKey && existing?.keyInvalid && !state.apiKey.trim() && !state.clearApiKey) return '已保存的 API Key 无法解密，请重新填写'
     if (needKey && !willHaveKey) return '该云端服务需要 API Key，请填写（本地 Ollama / 本机网关可留空）'
     return null
   }
@@ -238,12 +240,24 @@ export default function ProviderPanel({ notify, onChanged }: Props) {
   const EditorIcon = editor ? KIND_ICON[editor.kind] : Bot
   const editorTemplate = editor ? templateOf(editor.kind) : undefined
   const modelCount = editor ? parseModels(editor.modelsText).length : 0
+  const editingKeyInvalid = Boolean(editor?.editingId && providers.find((profile) => profile.id === editor.editingId)?.keyInvalid)
 
   return <div className="provider-panel">
     <div className="provider-panel-header">
       <h2>模型服务</h2>
       <p>配置阿里云百炼、火山方舟、DeepSeek、腾讯云、Kimi、智谱、MiniMax、百度千帆、华为云、小米、本地 Ollama 或自托管网关。Key 经系统密钥箱加密保存在本机，无后台也能独立运行。</p>
     </div>
+
+    {providers.some((profile) => profile.keyInvalid) && <div className="provider-key-warning" role="alert">
+      <CircleAlert size={18} />
+      <div>
+        <strong>检测到 {providers.filter((profile) => profile.keyInvalid).length} 个模型服务的 API Key 已失效</strong>
+        <p>常见于未签名预览版更新后签名变化，或系统钥匙串发生变化。已保存的密文无法解密，请重新填写 API Key；未失效的服务不受影响。</p>
+        <div className="provider-key-warning-actions">
+          {providers.filter((profile) => profile.keyInvalid).map((profile) => <button key={profile.id} className="secondary-button small" onClick={() => startEdit(profile)}>重新填写「{profile.name}」</button>)}
+        </div>
+      </div>
+    </div>}
 
     <div className="provider-template-grid">
       {templates.map((tpl) => {
@@ -269,7 +283,11 @@ export default function ProviderPanel({ notify, onChanged }: Props) {
               <strong>{profile.name}</strong>
               {isActive && <span className="provider-active-badge"><Check size={11} />使用中</span>}
               <span className="provider-kind">{profile.kind}</span>
-              {profile.hasApiKey ? <span className="key-badge"><KeyRound size={10} />Key 已保存</span> : <span className="key-badge keyless">免 Key</span>}
+              {profile.keyInvalid
+                ? <span className="key-badge key-invalid"><CircleAlert size={10} />Key 已失效</span>
+                : profile.hasApiKey
+                  ? <span className="key-badge"><KeyRound size={10} />Key 已保存</span>
+                  : <span className="key-badge keyless">免 Key</span>}
             </div>
             <code className="provider-baseurl">{profile.baseURL}</code>
             <div className="provider-models">{profile.models.map((m) => (
@@ -324,7 +342,7 @@ export default function ProviderPanel({ notify, onChanged }: Props) {
               <div><h3>身份验证</h3><p>密钥只写入系统密钥箱，界面与日志中不会出现明文。</p></div>
             </header>
             <div className="form-field">
-              <label htmlFor="provider-apikey">API Key {editor.editingId && !editor.clearApiKey && <span className="saved-label">已保存，留空则不修改</span>}{editor.clearApiKey && <span className="saved-label clearing">保存后清除</span>}</label>
+              <label htmlFor="provider-apikey">API Key {editor.editingId && !editor.clearApiKey && <span className={`saved-label ${editingKeyInvalid ? 'clearing' : ''}`}>{editingKeyInvalid ? '已失效，请重新填写' : '已保存，留空则不修改'}</span>}{editor.clearApiKey && <span className="saved-label clearing">保存后清除</span>}</label>
               <div className="secret-input">
                 <KeyRound size={15} />
                 <input id="provider-apikey" type="password" autoComplete="off" value={editor.apiKey} onChange={(e) => setEditor({ ...editor, apiKey: e.target.value, clearApiKey: false })} placeholder={isKeylessAllowed(editor.kind, editor.baseURL) ? '本地服务可留空' : 'sk-...'} />
