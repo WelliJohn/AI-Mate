@@ -110,3 +110,14 @@ console.log(lines.join('\n'))
 if (missing.length || manifestProblems.length || staleWorkbuddy.length || release.draft) {
   process.exit(1)
 }
+
+// 未签名预览版必须保持 prerelease=true，避免预览构建被当作稳定正式版分发。
+// 接入正式代码签名后移除工作流里的 AIMATE_UNSIGNED_PREVIEW，该校验自动回到正式版口径。
+const expectPrerelease = process.env.AIMATE_UNSIGNED_PREVIEW === '1'
+if (Boolean(release.prerelease) !== expectPrerelease) {
+  console.error(
+    `PRERELEASE_MISMATCH: AIMATE_UNSIGNED_PREVIEW=${expectPrerelease ? '1' : '0'} ` +
+      `但 release.prerelease=${release.prerelease}`,
+  )
+  process.exit(1)
+}

@@ -42,6 +42,9 @@ jobs:
       # 统一发布目标 tag：push 触发用 github.ref_name，dispatch 用手填的 release_tag。
       AIMATE_RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
       AIMATE_RELEASE_PLATFORM: windows
+      # 未购买 Windows 代码签名证书前，所有 Release 一律标记为 prerelease 预览版，
+      # 并在说明中提示 SmartScreen。签名就绪后删除此行即可恢复正式版发布。
+      AIMATE_UNSIGNED_PREVIEW: '1'
     steps:
       - name: Checkout
         uses: actions/checkout@v4

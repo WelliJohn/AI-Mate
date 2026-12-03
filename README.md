@@ -228,8 +228,11 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 📦 下载安装
 
-**👉 [点此下载最新版 v1.5.2](https://github.com/WelliJohn/AI-Mate/releases/latest)** —— 安装包约 150~220 MB，
+**👉 [点此下载最新版 v1.5.3](https://github.com/WelliJohn/AI-Mate/releases/tag/v1.5.3)** —— 安装包约 150~240 MB，
 双击即用，无需注册、无需配置服务器。也可持续从 [全部 Release](https://github.com/WelliJohn/AI-Mate/releases) 获取历史版本。
+
+> 当前版本为**未签名预览版**，在 GitHub 上以 **Pre-release** 标识，不会出现在 `/releases/latest`，
+> 请从上方版本链接或全部 Release 列表进入；接入正式代码签名后将恢复为稳定正式版。
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
