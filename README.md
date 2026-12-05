@@ -29,6 +29,8 @@
 
 **[⬇️ 下载安装](#-下载安装)** · **[🚀 快速开始](#-快速开始)** · **[🧩 能力总览](#-能力总览)** · **[❓ FAQ](#-faq)** · **[🏗️ 架构文档](./docs)** · **[🤝 贡献指南](./CONTRIBUTING.md)**
 
+**中文** · **[English](./README.en.md)**
+
 <br/>
 
 <img src="./docs/assets/workbench.png" alt="AI Mate 智能办公工作台" width="820" />
@@ -65,7 +67,7 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 ### ⏱️ 30 秒上手
 
-1. **[下载安装](https://github.com/WelliJohn/AI-Mate/releases/latest)**（macOS / Windows 双平台，免配置）
+1. **[下载安装](#-下载安装)**（macOS 用 v1.6.3，Windows 用 v1.5.3，免配置）
 2. 打开后在首启引导里挑一个厂商模板 → **粘贴你的 API Key** → 点「测试连接」
 3. 在空会话页**点一张场景卡片**（周报 / PPT / 会议纪要 / 表格分析等 12 个内置场景），
    任务提示词和执行模式会自动填好，直接发送即可拿到 Word / PPT / Excel / PDF 成品
@@ -94,7 +96,7 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 ---
 
-## 📣 最近更新（v1.6.3）
+## 📣 最近更新（v1.6.3 · 仅 macOS；Windows 请用 v1.5.3）
 
 - 🎙️ **会议纪要上线**：麦克风录音（边说边显示实时转写）或上传音频，自动完成语音识别与「简洁 / 正式」两版纪要；支持编辑、重命名、导出 Markdown，音频与纪要全部留在本机（1.6.3）
 - 🗣️ **五种语音识别服务**：阿里云百炼通义千问 ASR、火山引擎豆包语音、讯飞语音听写、OpenAI 兼容 / 自托管 Whisper、本地 sherpa-onnx 服务；Key / Secret 同样经系统密钥箱加密（1.6.3）
@@ -242,21 +244,39 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 📦 下载安装
 
-**👉 [点此下载最新版 v1.6.3](https://github.com/WelliJohn/AI-Mate/releases/tag/v1.6.3)** —— 安装包约 150~240 MB，
-双击即用，无需注册、无需配置服务器。也可持续从 [全部 Release](https://github.com/WelliJohn/AI-Mate/releases) 获取历史版本。
+请按你的系统选择版本——**当前两个平台的最新版不同**：
 
-> 当前版本为**未签名预览版**，在 GitHub 上以 **Pre-release** 标识，不会出现在 `/releases/latest`，
-> 请从上方版本链接或全部 Release 列表进入；接入正式代码签名后将恢复为稳定正式版。
+| 你的系统 | 下载地址 | 说明 |
+|---|---|---|
+| 🍎 **macOS**（Apple Silicon / Intel） | **[v1.6.3](https://github.com/WelliJohn/AI-Mate/releases/tag/v1.6.3)** | 最新功能（会议纪要、文生视频、五种 ASR），**暂无 Windows 包** |
+| 🪟 **Windows 10 / 11** | **[v1.5.3](https://github.com/WelliJohn/AI-Mate/releases/tag/v1.5.3)** | Windows 功能最全的稳定版，含安装版 / 绿色版 |
+
+全部历史版本见 [Releases](https://github.com/WelliJohn/AI-Mate/releases)。
+
+> ⚠️ **v1.6.3 未上传 Windows 安装包**，Windows 用户请使用 v1.5.3。Windows 包会在后续版本补齐。
+
+### macOS（v1.6.3）
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
 | `AI-Mate-1.6.3-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
 | `AI-Mate-1.6.3-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-Setup-1.6.3-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
-| `AI-Mate-Setup-1.6.3-arm64.exe` | Windows on ARM | ARM64 安装包 |
-| `AI-Mate-Portable-1.6.3-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-1.6.3-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
-| `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
+| `AI-Mate-1.6.3-arm64.zip` / `-x64.zip` | 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `latest-mac.yml` | — | 应用内更新元数据，普通用户无需下载 |
+
+### Windows（v1.5.3）
+
+| 资产 | 适用机型 | 说明 |
+|---|---|---|
+| `AI-Mate-Setup-1.5.3-x64.exe` | Windows 10 / 11（Intel/AMD） | 推荐，NSIS 安装包，可选安装目录 |
+| `AI-Mate-Setup-1.5.3-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-1.5.3-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
+
+> 当前版本均为**未签名预览版**，在 GitHub 上以 **Pre-release** 标识，不会出现在 `/releases/latest`，
+> 请从上方版本链接或全部 Release 列表进入；接入正式代码签名后将转为稳定正式版。
+
+### 安装时可能遇到的拦截
 
 > macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如提示
 > **「AI Mate」已损坏，无法打开。你应该将它移到废纸篓。** 或「无法验证开发者」，
