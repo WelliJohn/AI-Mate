@@ -27,6 +27,10 @@ function detectPlatform(): DesktopPlatform {
     if (raw.includes('win')) return 'win32'
     if (raw.includes('linux')) return 'linux'
   }
+  // Node（单元测试 / 主进程）没有 navigator，按当前进程平台回退；
+  // 浏览器与 Electron 渲染层始终有 navigator，不会走到这里。
+  const nodePlatform = (globalThis as { process?: { platform?: string } }).process?.platform
+  if (nodePlatform) return nodePlatform as DesktopPlatform
   return 'darwin'
 }
 
