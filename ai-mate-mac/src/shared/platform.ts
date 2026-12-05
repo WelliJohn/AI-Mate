@@ -76,6 +76,13 @@ export function osDisplayName(): string {
   return 'macOS'
 }
 
+/** 麦克风系统权限设置路径：录音失败时按平台引导用户打开正确页面。 */
+export function microphonePermissionPath(): string {
+  if (isWindows()) return '设置 → 隐私和安全性 → 麦克风'
+  if (isLinux()) return '系统设置的麦克风权限'
+  return '系统设置 → 隐私与安全性 → 麦克风'
+}
+
 /** 判断键盘事件是否按下平台主修饰键（mac: Command，其余: Ctrl）。 */
 export function hasPrimaryModifier(event: { metaKey: boolean; ctrlKey: boolean }): boolean {
   return isMac() ? event.metaKey : event.ctrlKey

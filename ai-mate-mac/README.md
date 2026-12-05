@@ -1,6 +1,11 @@
 # AI Mate Mac（Electron 客户端）
 
-独立的 React + Electron macOS 工作台，不包含 Vue Web 源码或构建配置。
+macOS + Windows 同源构建的 React + Electron 本地优先工作台，不包含 Vue Web 源码或构建配置。
+
+> **当前版本（1.6.3）已移除登录 / JWT / 云端文档 / 网关管理台**，改为直连模型 Provider
+> 的本地优先模式。完整能力、安装包、平台差异与许可说明以仓库根目录
+> [`README.md`](../README.md)、[`VERSION-DELIVERY.md`](../VERSION-DELIVERY.md) 和
+> [`docs/BUILD.md`](../docs/BUILD.md) 为准；下文涉及注册 / 自动登录 / 网关的部分仅作历史参考。
 
 ## 开发与检查
 

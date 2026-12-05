@@ -48,7 +48,7 @@ export interface ProviderProfile {
   /** 是否配置了 API Key；密文存系统密钥箱。Ollama / 免鉴权网关可为 false。 */
   hasApiKey: boolean
   /**
-   * 密钥条目存在但无法解密（多为未签名构建换签名标识、钥匙串变化）。
+   * 密钥条目存在但无法解密（多为未签名构建换签名标识、系统密钥箱变化）。
    * 只作为运行时状态由主进程计算，不写入 providers.json；渲染层据此提示重新填写。
    */
   keyInvalid?: boolean

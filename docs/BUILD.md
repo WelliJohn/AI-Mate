@@ -30,10 +30,19 @@ npm run dist        # 产出 release/AI-Mate-<version>-arm64.dmg 与 .zip
 - `npm run smoke`：Electron 真机冒烟，验证主进程装配、IPC、窗口加载与无登录门
 - `npm run build`：主进程 tsc + 渲染层 vite 产物
 
-### 嵌入式运行时
+### 嵌入式运行时与原生助手
 
-`resources/python`（内置解释器）、`resources/builtin-skills`、`resources/vision-ocr`
-不纳入源码树，打包前通过 `scripts/fetch-runtime.sh` 拉取（见脚本说明）。
+- `resources/builtin-skills` 与 `resources/vision-ocr` 已随源码树提供，无需额外拉取。
+- `resources/python` 为可选的本地 Python 运行时，不纳入源码树；需要时通过
+  `scripts/fetch-runtime.sh` 拉取（缺失时客户端回退到系统 Python）。
+- `resources/vision-ocr` 是 macOS 本机 OCR 助手，必须同时包含 arm64 与 x86_64 切片。
+  修改 `resources/vision-ocr.swift` 后运行：
+
+  ```bash
+  bash scripts/build-vision-ocr.sh   # 默认按 macOS 13.0 构建通用二进制
+  ```
+
+  Release 同时发布 arm64 / x64 安装包，只含单架构会导致另一架构「Bad CPU type」。
 
 ## 3. 可选模型网关（ai-mate-server）
 

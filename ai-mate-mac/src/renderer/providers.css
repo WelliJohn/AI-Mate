@@ -853,3 +853,23 @@
   color: #c05656;
   font-weight: 600;
 }
+
+.model-id-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.model-id-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+.model-id-input-row .secondary-button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.model-id-hint.remote {
+  color: #318666;
+}

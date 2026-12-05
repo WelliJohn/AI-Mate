@@ -14,6 +14,7 @@ import {
   isMac,
   isWindows,
   keyStoreName,
+  microphonePermissionPath,
   modKeyLabel,
   osDisplayName,
   fileManagerName,
@@ -57,6 +58,16 @@ describe('渲染层平台工具', () => {
     expect(modKeyLabel()).toBe('Ctrl')
     expect(osDisplayName()).toBe('Windows')
     expect(fileManagerName()).toBe('资源管理器')
+  })
+
+  it('麦克风权限设置路径按平台给出，不再把 Windows 用户引到 macOS 系统设置', () => {
+    setDesktopPlatform('darwin')
+    expect(microphonePermissionPath()).toContain('隐私与安全性')
+    setDesktopPlatform('win32')
+    expect(microphonePermissionPath()).toContain('隐私和安全性')
+    expect(microphonePermissionPath()).not.toContain('隐私与安全性')
+    setDesktopPlatform('linux')
+    expect(microphonePermissionPath()).toContain('麦克风')
   })
 
   it('主修饰键判定：mac 用 meta，Windows/Linux 用 ctrl', () => {

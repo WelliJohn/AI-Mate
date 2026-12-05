@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react'
 import { Bot, Boxes, Brain, Check, CircleAlert, Cloud, Cloudy, Cpu, ExternalLink, KeyRound, LoaderCircle, MessageCircle, Minimize2, Moon, Network, PlugZap, Plus, RefreshCw, Sailboat, Server, SlidersHorizontal, Smartphone, Sparkles, Trash2, X, Zap } from 'lucide-react'
 import type { ProviderDraft, ProviderHealth, ProviderProfile, ProviderTemplate, ProviderModel, ProviderKind } from '@shared/types'
 import { isKeylessAllowed } from '@shared/provider-types'
+import { keyStoreName } from '@shared/platform'
 import { Modal } from './ui'
 
 interface Props {
@@ -252,7 +253,7 @@ export default function ProviderPanel({ notify, onChanged }: Props) {
       <CircleAlert size={18} />
       <div>
         <strong>检测到 {providers.filter((profile) => profile.keyInvalid).length} 个模型服务的 API Key 已失效</strong>
-        <p>常见于未签名预览版更新后签名变化，或系统钥匙串发生变化。已保存的密文无法解密，请重新填写 API Key；未失效的服务不受影响。</p>
+        <p>常见于未签名预览版更新后签名变化，或{keyStoreName()}发生变化。已保存的密文无法解密，请重新填写 API Key；未失效的服务不受影响。</p>
         <div className="provider-key-warning-actions">
           {providers.filter((profile) => profile.keyInvalid).map((profile) => <button key={profile.id} className="secondary-button small" onClick={() => startEdit(profile)}>重新填写「{profile.name}」</button>)}
         </div>

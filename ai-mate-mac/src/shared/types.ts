@@ -15,6 +15,34 @@ import type {
   ProviderTemplate,
 } from './provider-types'
 import type { DesktopPlatform } from './platform'
+import type { ModelListResult } from './model-catalog'
+import type {
+  AsrProviderDraft,
+  AsrProviderProfile,
+  AsrProviderTemplate,
+  AsrTestResult,
+} from './asr-types'
+import type {
+  VideoGenerateInput,
+  VideoProviderDraft,
+  VideoProviderProfile,
+  VideoProviderTemplate,
+  VideoRecord,
+  VideoTestResult,
+} from './video-types'
+
+export type {
+  VideoAspectRatio,
+  VideoGenerateInput,
+  VideoProviderDraft,
+  VideoProviderKind,
+  VideoProviderProfile,
+  VideoProviderTemplate,
+  VideoRecord,
+  VideoResolution,
+  VideoTaskStatus,
+  VideoTestResult,
+} from './video-types'
 
 export type {
   ProviderKind,
@@ -24,6 +52,8 @@ export type {
   ProviderHealth,
   ProviderTemplate,
 } from './provider-types'
+
+export type { ModelListOption, ModelListResult } from './model-catalog'
 
 export type AgentMode = 'chat' | 'agent' | 'team'
 export type ExecutionMode = 'fast' | 'thinking' | 'max'
@@ -622,6 +652,21 @@ export interface MeetingAudioUpload {
   data: Uint8Array
 }
 
+export interface MeetingAudioPick {
+  fileName: string
+  mimeType: string
+  data: Uint8Array
+}
+
+/** 语音识别服务注册表（详见 shared/asr-types.ts）。 */
+export type {
+  AsrProviderDraft,
+  AsrProviderKind,
+  AsrProviderProfile,
+  AsrProviderTemplate,
+  AsrTestResult,
+} from './asr-types'
+
 /** 模型服务连通性测试入参（草稿态，Key 仅本次调用使用）。 */
 export interface ProviderTestInput {
   name: string
@@ -710,6 +755,53 @@ export interface DesktopAPI {
   testProvider(input: ProviderTestInput): Promise<ModelTestResult>
   fetchProviderModels(input: ProviderFetchModelsInput): Promise<ProviderFetchModelsResult>
   probeProvider(id: string): Promise<ProviderHealth>
+
+  // ===== 语音识别（ASR）服务注册表 =====
+  asrTemplates(): Promise<AsrProviderTemplate[]>
+  listAsrProviders(): Promise<AsrProviderProfile[]>
+  activeAsrProvider(): Promise<AsrProviderProfile | undefined>
+  createAsrProvider(draft: AsrProviderDraft): Promise<AsrProviderProfile>
+  updateAsrProvider(id: string, draft: AsrProviderDraft): Promise<AsrProviderProfile>
+  deleteAsrProvider(id: string): Promise<{ providers: AsrProviderProfile[]; active?: AsrProviderProfile }>
+  setActiveAsrProvider(id: string): Promise<AsrProviderProfile>
+  setAsrProviderEnabled(id: string, enabled: boolean): Promise<AsrProviderProfile>
+  testAsrProvider(input: AsrProviderDraft): Promise<AsrTestResult>
+  fetchAsrModels(input: AsrProviderDraft): Promise<ModelListResult>
+
+  // ===== 文生视频（本地优先：生成结果自动下载到本机） =====
+  videoTemplates(): Promise<VideoProviderTemplate[]>
+  listVideoProviders(): Promise<VideoProviderProfile[]>
+  activeVideoProvider(): Promise<VideoProviderProfile | undefined>
+  createVideoProvider(draft: VideoProviderDraft): Promise<VideoProviderProfile>
+  updateVideoProvider(id: string, draft: VideoProviderDraft): Promise<VideoProviderProfile>
+  deleteVideoProvider(id: string): Promise<{ providers: VideoProviderProfile[]; active?: VideoProviderProfile }>
+  setActiveVideoProvider(id: string): Promise<VideoProviderProfile>
+  setVideoProviderEnabled(id: string, enabled: boolean): Promise<VideoProviderProfile>
+  testVideoProvider(input: VideoProviderDraft): Promise<VideoTestResult>
+  fetchVideoModels(input: VideoProviderDraft): Promise<ModelListResult>
+  listVideos(): Promise<VideoRecord[]>
+  getVideo(id: number): Promise<VideoRecord>
+  submitVideo(input: VideoGenerateInput): Promise<VideoRecord>
+  retryVideo(id: number): Promise<VideoRecord>
+  renameVideo(id: number, title: string): Promise<VideoRecord>
+  deleteVideo(id: number): Promise<void>
+  getVideoFilePath(id: number): Promise<string>
+  exportVideo(id: number): Promise<string | null>
+
+  // ===== 会议纪要（本地优先：音频与数据保存在本机） =====
+  listMeetings(keyword?: string): Promise<MeetingRecord[]>
+  getMeetingDetail(id: number): Promise<MeetingDetail>
+  uploadMeetingAudio(input: MeetingAudioUpload): Promise<MeetingRecord>
+  pickMeetingAudioFile(): Promise<MeetingAudioPick | null>
+  retryMeeting(id: number): Promise<MeetingRecord>
+  renameMeeting(id: number, title: string): Promise<MeetingRecord>
+  deleteMeeting(id: number): Promise<void>
+  saveMeetingMinutes(id: number, style: MeetingStyle, patch: MeetingMinutesPatch): Promise<MeetingDetail>
+  exportMeetingMinutes(id: number, style: MeetingStyle): Promise<string | null>
+  /** 录音停顿后的实时片段识别，返回纯文本。 */
+  liveTranscribe(wav: Uint8Array): Promise<string>
+  /** 系统麦克风授权（macOS 主动申请，Windows 检查系统隐私状态）；返回 false 时需引导用户到对应系统设置。 */
+  prepareMeetingMicrophone(): Promise<boolean>
 
   // ===== 应用内自动更新（GitHub Releases） =====
   checkForUpdates(): Promise<UpdateState>

@@ -8,13 +8,15 @@
  */
 
 import { useEffect, useState } from 'react'
-import { Bot, BookOpen, Cable, Check, ChevronRight, CircleAlert, Download, ExternalLink, FileKey, FolderLock, KeyRound, Keyboard, LoaderCircle, LockKeyhole, Mail, PlugZap, Plus, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Webhook as WebhookIcon, X } from 'lucide-react'
+import { AudioLines, Bot, BookOpen, Cable, Check, ChevronRight, CircleAlert, Download, ExternalLink, FileKey, Film, FolderLock, KeyRound, Keyboard, LoaderCircle, LockKeyhole, Mail, PlugZap, Plus, Settings2, ShieldCheck, SlidersHorizontal, Trash2, Webhook as WebhookIcon, X } from 'lucide-react'
 import type { AppSettings, CredentialReference, CredentialState, McpServerConfig, ProviderProfile, WebhookChannel } from '@shared/types'
 import { credentialId } from '@shared/credentials'
 import { PageHeader, Toggle } from '../components/ui'
 import ConnectionsManager from '../components/ConnectionsManager'
 import CredentialFields from '../components/CredentialFields'
 import ProviderPanel from '../components/ProviderPanel'
+import AsrPanel from '../components/AsrPanel'
+import VideoPanel from '../components/VideoPanel'
 import InstallHelp from '../components/InstallHelp'
 import UpdatePanel from '../components/UpdatePanel'
 import { keyStoreName, osDisplayName, hasCommandSandbox, modKeyLabel } from '@shared/platform'
@@ -34,7 +36,7 @@ interface Props {
   onProvidersChange?: (providers: ProviderProfile[], activeId?: string) => void
 }
 
-export type SettingsTab = 'providers' | 'basic' | 'connections' | 'security' | 'help' | 'about'
+export type SettingsTab = 'providers' | 'asr' | 'video' | 'basic' | 'connections' | 'security' | 'help' | 'about'
 
 export default function SettingsPage({ settings, version, onSave, onExportAudit, notify, embedded = false, initialTab = 'basic', mcpServers = [], onMcpChange = () => undefined, credentials = [], onExpiryChange, onProvidersChange }: Props) {
   const [tab, setTab] = useState<SettingsTab>(initialTab)
@@ -96,9 +98,11 @@ export default function SettingsPage({ settings, version, onSave, onExportAudit,
   const emailCredential = credentials.find((item) => item.id === credentialId('email'))
   return <div className={embedded ? 'settings-page settings-page-embedded' : 'page-container settings-page'}>
     {!embedded && <PageHeader eyebrow="PREFERENCES" title="设置" description="管理通知、工作区权限和本地数据。" />}
-    <div className="settings-layout"><nav className="settings-nav"><button className={`settings-nav-providers ${tab === 'providers' ? 'active' : ''}`} onClick={() => setTab('providers')}><Bot size={18} /><span>模型服务<small>百炼 / 腾讯云 / Kimi / 智谱 / 千帆 / Ollama</small></span><ChevronRight size={15} /></button><button className={tab === 'basic' ? 'active' : ''} onClick={() => setTab('basic')}><SlidersHorizontal size={18} /><span>基础设置<small>任务、显示与消息通知</small></span><ChevronRight size={15} /></button><button className={tab === 'connections' ? 'active' : ''} onClick={() => setTab('connections')}><Cable size={18} /><span>应用连接<small>企业系统与效率工具</small></span><ChevronRight size={15} /></button><button className={tab === 'security' ? 'active' : ''} onClick={() => setTab('security')}><ShieldCheck size={18} /><span>安全与权限<small>工作区、命令与审计</small></span><ChevronRight size={15} /></button><button className={tab === 'help' ? 'active' : ''} onClick={() => setTab('help')}><BookOpen size={18} /><span>安装与帮助<small>系统提示与凭证恢复</small></span><ChevronRight size={15} /></button><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}><Settings2 size={18} /><span>关于产品<small>版本与功能介绍</small></span><ChevronRight size={15} /></button></nav>
+    <div className="settings-layout"><nav className="settings-nav"><button className={`settings-nav-providers ${tab === 'providers' ? 'active' : ''}`} onClick={() => setTab('providers')}><Bot size={18} /><span>模型服务<small>百炼 / 腾讯云 / Kimi / 智谱 / 千帆 / Ollama</small></span><ChevronRight size={15} /></button><button className={tab === 'asr' ? 'active' : ''} onClick={() => setTab('asr')}><AudioLines size={18} /><span>语音识别<small>通义千问 / 火山 / 讯飞 / 本地 ASR</small></span><ChevronRight size={15} /></button><button className={tab === 'video' ? 'active' : ''} onClick={() => setTab('video')}><Film size={18} /><span>文生视频<small>通义万相 / 火山 Seedance</small></span><ChevronRight size={15} /></button><button className={tab === 'basic' ? 'active' : ''} onClick={() => setTab('basic')}><SlidersHorizontal size={18} /><span>基础设置<small>任务、显示与消息通知</small></span><ChevronRight size={15} /></button><button className={tab === 'connections' ? 'active' : ''} onClick={() => setTab('connections')}><Cable size={18} /><span>应用连接<small>企业系统与效率工具</small></span><ChevronRight size={15} /></button><button className={tab === 'security' ? 'active' : ''} onClick={() => setTab('security')}><ShieldCheck size={18} /><span>安全与权限<small>工作区、命令与审计</small></span><ChevronRight size={15} /></button><button className={tab === 'help' ? 'active' : ''} onClick={() => setTab('help')}><BookOpen size={18} /><span>安装与帮助<small>系统提示与凭证恢复</small></span><ChevronRight size={15} /></button><button className={tab === 'about' ? 'active' : ''} onClick={() => setTab('about')}><Settings2 size={18} /><span>关于产品<small>版本与功能介绍</small></span><ChevronRight size={15} /></button></nav>
       <section className="settings-content">
         {tab === 'providers' && <ProviderPanel notify={notify} onChanged={(list, active) => onProvidersChange?.(list, active)} />}
+        {tab === 'asr' && <AsrPanel notify={notify} />}
+        {tab === 'video' && <VideoPanel notify={notify} />}
         {tab === 'basic' && <>
           <div className="settings-section-header"><div><h2>基础设置</h2><p>配置任务执行与团队协作的默认参数。</p></div><span className="local-badge"><SlidersHorizontal size={13} />手动可调</span></div>
           <div className="setting-group"><h3><SlidersHorizontal size={17} />任务执行</h3><div className="form-grid compact-grid"><div className="form-field"><label>团队并发数（1–4）</label><input type="number" min="1" max="4" value={form.concurrency} onChange={(event) => setForm({ ...form, concurrency: Number(event.target.value) })} /><small className="field-help">团队模式下可同时执行的 Agent 数量。</small></div><div className="form-field"><label>工具调用次数上限（2–500）</label><input type="number" min="2" max="500" value={form.maxSteps} onChange={(event) => setForm({ ...form, maxSteps: Number(event.target.value) })} /><small className="field-help">每个 Agent 单次任务的最大工具步数，快速、均衡和极致模式均严格按此设置执行，默认 150。</small></div></div></div>

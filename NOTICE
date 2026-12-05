@@ -8,10 +8,13 @@ Contact: wellijohn1991@gmail.com
 
 ## 一、许可合规声明
 
-- 本产品**不包含任何 GPL-2.0、GPL-3.0、AGPL、SSPL 等强 Copyleft 许可的运行时依赖**。
-- 所有第三方依赖均采用与 Apache License 2.0 兼容的宽松许可：
+- 本产品**随安装包分发的可执行依赖不包含 GPL-2.0、GPL-3.0、AGPL、SSPL 等强 Copyleft 许可的代码**。
+- 所有随包第三方依赖均采用与 Apache License 2.0 兼容的宽松许可：
   MIT、BSD-2-Clause、BSD-3-Clause、Apache-2.0、ISC、MPL-2.0、Zlib、Unlicense、0BSD、BlueOak-1.0.0 等。
 - MPL-2.0 为文件级弱 Copyleft，仅要求对其自身被修改的文件开源，不影响本产品整体以 Apache 2.0 发布。
+- `resources/builtin-skills` 中的第三方技能附带了**可选的** Python 依赖说明（例如 PyMuPDF 为
+  AGPL-3.0、imageio-ffmpeg 内含 GPL-3.0 的 FFmpeg）。这些包**未随安装包分发**，仅在用户主动
+  `pip install -r requirements.txt` 时安装到用户自己的环境；是否安装及合规使用由用户自行决定。
 
 ## 二、需要特别说明的组件
 
@@ -25,6 +28,17 @@ Contact: wellijohn1991@gmail.com
 - `buffers@0.1.1`、`png-js@2.0.0` 为 Node 生态早期工具库，其仓库与源码均采用 MIT 许可，
   仅因 package.json 缺少 license 字段被扫描工具标记为 UNSPECIFIED。
 - 本产品按其实际 MIT 许可条款使用。
+
+### 随包内置技能（resources/builtin-skills）
+
+| 目录 | 上游 / 许可 | 说明 |
+|---|---|---|
+| `anthropics/` | Anthropic Agent Skills，Apache-2.0 | 各技能目录内附 `LICENSE.txt` 与 `THIRD_PARTY_NOTICES.md`。原上游清单提到 FFmpeg 7.0.2（GPL-3.0），但本仓库与安装包**未包含任何 ffmpeg 可执行文件**；`slack-gif-creator` 仅在用户自行安装 `imageio-ffmpeg` 时才会引入。 |
+| `ppt-master/` | PPT Master，MIT（Copyright © 2025-2026 Hugo He） | 图标：CHUNK（CC BY 4.0）、Tabler / Phosphor（MIT）、Simple Icons（CC0，但单个品牌图标仍受各自商标约束）；音效：Kenney / BigSoundBank（CC0）。详见技能内 `THIRD_PARTY_NOTICES.md`。品牌预设中的名称与 Logo 归各品牌方所有，不构成商标授权。 |
+| `ppt-master/requirements.txt` | 可选 Python 依赖 | 包含 PyMuPDF（AGPL-3.0）与 imageio-ffmpeg（GPL-3.0）等可选包，**不随应用分发**；如不使用 PDF 转 Markdown / GIF 生成功能可不安装。 |
+
+内置技能的品牌预设、图标与示例素材仅用于模板演示；再分发或商用前请自行核对上游许可、
+品牌商标政策与素材来源。
 
 ## 三、Electron 客户端（ai-mate-mac）主要依赖
 

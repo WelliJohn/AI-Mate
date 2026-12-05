@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Download, ExternalLink, LoaderCircle, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react'
 import type { UpdateState } from '@shared/types'
+import { isMac, isWindows } from '@shared/platform'
 
 const INITIAL: UpdateState = { status: 'idle', message: '' }
 
@@ -117,7 +118,10 @@ export default function UpdatePanel({ version }: { version: string }) {
       )}
       {manual && state.status !== 'downloading' && (
         <p className="update-manual-hint">
-          当前构建未使用正式代码签名，更新需手动下载安装包覆盖安装。macOS 如提示「已损坏」，请在系统设置 → 隐私与安全性中选择「仍要打开」，或参考「偏好设置 → 安装与帮助」。
+          当前构建未使用正式代码签名，更新需手动下载安装包覆盖安装。
+          {isMac() && 'macOS 如提示「已损坏」，请在系统设置 → 隐私与安全性中选择「仍要打开」。'}
+          {isWindows() && 'Windows 如提示「Windows 已保护你的电脑」，请选择「更多信息 → 仍要运行」。'}
+          {' '}也可参考「偏好设置 → 安装与帮助」。
         </p>
       )}
     </div>

@@ -28,6 +28,21 @@ import { decryptSecret, isCredentialDecryptError } from './services/safe-vault'
 import { ProviderStore, initProviderVault } from './providers/provider-store'
 import { registerProviderIpc } from './providers/provider-ipc'
 import { migrateLegacyProviders } from './providers/migration'
+import { AsrStore, initAsrVault } from './asr/asr-store'
+import { AsrService } from './asr/asr-service'
+import { MeetingStore } from './meeting/meeting-store'
+import { MeetingService } from './meeting/meeting-service'
+import { VideoProviderStore, initVideoVault } from './video/video-provider-store'
+import { VideoStore } from './video/video-store'
+import { VideoService } from './video/video-service'
+import { registerVideoIpc, registerVideoProtocol } from './services/video-ipc'
+import {
+  registerAsrIpc,
+  registerMeetingIpc,
+  registerMeetingMediaPermissions,
+  registerMeetingProtocol,
+  registerMeetingScheme,
+} from './services/meeting-ipc'
 import { registerUpdater, silentlyCheckForUpdates } from './updater'
 import { createAppLogger, installGlobalErrorCapture, type AppLogger } from './services/app-logger'
 import { installIpcGuard } from './services/ipc-guard'
@@ -40,6 +55,8 @@ let appLogger: AppLogger | undefined
 // macOS 应用菜单（关于 / 退出 …）由系统按应用名生成；显式固定产品名，dev 与打包版一致。
 // 数据目录固定为 AI Mate，跨升级保留本地工作区与配置。
 app.setName('AI Mate')
+// 会议音频自定义协议必须在 app ready 前登记为特权 scheme，否则 <audio> 回放与 Range seek 会被拦截。
+registerMeetingScheme()
 // Windows 通知与任务栏归组依赖 AppUserModelID；与 electron-builder 的 appId 对齐，
 // 不设置时通知会落到默认 AUMID，点击归组与「固定到任务栏」标识不可靠。
 if (process.platform === 'win32') app.setAppUserModelId('com.aimate.app')
@@ -185,6 +202,20 @@ app.whenReady().then(async () => {
   // 模型服务注册表：Key 经系统密钥箱加密；迁移旧版云端网关 / Ollama 配置。
   initProviderVault(userData)
   const providers = new ProviderStore(userData)
+  // 语音识别服务注册表与本地会议存储相互独立，Key / Secret 同样走系统密钥箱。
+  initAsrVault(userData)
+  const asrStore = new AsrStore(userData)
+  const asrService = new AsrService(asrStore)
+  // 文生视频服务注册表与本地视频存储；API Key 同样走系统密钥箱。
+  initVideoVault(userData)
+  const videoProviders = new VideoProviderStore(userData)
+  const videoStore = new VideoStore(userData)
+  const videoService = new VideoService({
+    store: videoStore,
+    providers: videoProviders,
+    logger: { warn: (message, error) => appLogger?.warn(message, error) },
+  })
+  const meetingStore = new MeetingStore(userData)
   try {
     migrateLegacyProviders(userData, providers, decryptSecret)
   } catch (error) {
@@ -236,6 +267,14 @@ app.whenReady().then(async () => {
     onSuccess: (settings) => credentials.markValid({ kind: 'model', name: settings.name }),
   })
   const modelFactory = (onUsage?: ModelUsageHandler) => modelPool.acquire(onUsage)
+  const meetings = new MeetingService({
+    store: meetingStore,
+    asr: asrService,
+    modelFactory: () => modelFactory(),
+    logger: { warn: (message, error) => appLogger?.warn(message, error) },
+  })
+  meetings.resumePending()
+  videoService.resumePending()
   const permissionDialogs = new PermissionDialogManager(() => mainWindow)
   const orchestrator = new AgentOrchestrator(store, mcp, modelFactory, emit, (request) => permissionDialogs.prompt(request))
   const scheduleNotifications = new ScheduleNotificationService(() => mainWindow)
@@ -290,6 +329,12 @@ app.whenReady().then(async () => {
   registerCoreIpc(context)
   registerExtensionIpc(context)
   registerProviderIpc({ providers, audit: (entry) => store.audit(entry) })
+  registerAsrIpc(ipcMain, { asrStore, asr: asrService })
+  registerMeetingIpc(ipcMain, { meetings, meetingStore, asrStore, asr: asrService, getWindow: () => mainWindow })
+  registerMeetingProtocol(meetingStore)
+  registerVideoIpc(ipcMain, { videos: videoService, videoStore, videoProviders, getWindow: () => mainWindow })
+  registerVideoProtocol(videoStore)
+  registerMeetingMediaPermissions(() => mainWindow)
   registerUpdater(() => mainWindow)
   credentials.start()
   createWindow()

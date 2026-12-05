@@ -94,8 +94,13 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 ---
 
-## 📣 最近更新（v1.5.3）
+## 📣 最近更新（v1.6.3）
 
+- 🎙️ **会议纪要上线**：麦克风录音（边说边显示实时转写）或上传音频，自动完成语音识别与「简洁 / 正式」两版纪要；支持编辑、重命名、导出 Markdown，音频与纪要全部留在本机（1.6.3）
+- 🗣️ **五种语音识别服务**：阿里云百炼通义千问 ASR、火山引擎豆包语音、讯飞语音听写、OpenAI 兼容 / 自托管 Whisper、本地 sherpa-onnx 服务；Key / Secret 同样经系统密钥箱加密（1.6.3）
+- 🎬 **文生视频**：接入通义万相与火山方舟 Seedance，填写提示词即可异步生成；任务后台轮询、完成后自动下载到本机，支持预览、重命名、导出（1.6.3）
+- 🍎 **Intel Mac 本机 OCR 修复**：随包 Vision OCR 助手改为 arm64 + x86_64 通用二进制，最低系统与 Electron 45 对齐到 macOS 13，Intel 机型不再出现「Bad CPU type」（1.6.3）
+- 🪟 **Windows / macOS 细节对齐**：Windows 录音前检查系统麦克风隐私状态，权限提示、密钥箱说明、文件管理器名称与 SmartScreen 指引均按平台显示，不再出现 macOS 专属文案（1.6.3）
 - 🪫 **未签名预览版更新更安全**：自动识别 ad-hoc / 未签名构建，不再尝试注定失败的应用内安装，也不会在退出时自动安装；改为检查版本后打开发布页手动下载，更新卡片直接显示「未签名预览版」与更新说明（1.5.3）
 - 📘 **新增「安装与帮助」页**：内置 macOS Gatekeeper、Windows SmartScreen 处理步骤，可一键复制解除隔离命令，并提供更新方式、凭证失效恢复和问题反馈入口（1.5.3）
 - 🔑 **凭证失效可恢复**：未签名版本换签名后，旧的 API Key / MCP 凭证可能无法解密；现在模型服务页与全局横幅会明确提示并支持重新填写，启动不再中断，会话与文件不受影响（1.5.3）
@@ -163,6 +168,15 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 内置文档技能，可直接生成和编辑 Word、PowerPoint、Excel、PDF，支持 PDF 解析、
 图片本地 OCR、批量文件处理与二维码生成，结果文件即用即走。
 
+### 🎙️ 会议纪要 · 🎬 文生视频（本地优先）
+- **会议纪要**：麦克风实时录音转写或上传 WAV / MP3 / M4A / FLAC 音频，客户端统一归一化为
+  16kHz 单声道 WAV，交给已配置的 ASR 服务转写，再由当前模型生成简洁版与正式版纪要；
+  音频、文稿、纪要全部保存在本机，支持编辑、重命名、重试与导出。
+- **文生视频**：通义万相（阿里云百炼）与火山方舟 Seedance 双通道，提交异步任务后后台轮询，
+  完成后自动下载到本机，支持预览、重命名、重新生成与导出；关闭应用后重启会继续未完成任务。
+- **凭证安全**：ASR / 视频服务与模型服务使用同一套系统密钥箱加密，API Key 不下发渲染层、
+  不写入日志与审计。
+
 ### 🔁 工作流 · 定时任务 · AI 团队 · 技能 · MCP
 - **工作流**：把高频任务沉淀为可复用流程；
 - **定时任务**：到点自动执行，结果通过邮件 / 钉钉 / 飞书 Webhook 推送；
@@ -228,7 +242,7 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 📦 下载安装
 
-**👉 [点此下载最新版 v1.5.3](https://github.com/WelliJohn/AI-Mate/releases/tag/v1.5.3)** —— 安装包约 150~240 MB，
+**👉 [点此下载最新版 v1.6.3](https://github.com/WelliJohn/AI-Mate/releases/tag/v1.6.3)** —— 安装包约 150~240 MB，
 双击即用，无需注册、无需配置服务器。也可持续从 [全部 Release](https://github.com/WelliJohn/AI-Mate/releases) 获取历史版本。
 
 > 当前版本为**未签名预览版**，在 GitHub 上以 **Pre-release** 标识，不会出现在 `/releases/latest`，
@@ -236,12 +250,12 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
-| `AI-Mate-1.5.3-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
-| `AI-Mate-1.5.3-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-Setup-1.5.3-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
-| `AI-Mate-Setup-1.5.3-arm64.exe` | Windows on ARM | ARM64 安装包 |
-| `AI-Mate-Portable-1.5.3-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-1.5.3-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `AI-Mate-1.6.3-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-1.6.3-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-Setup-1.6.3-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
+| `AI-Mate-Setup-1.6.3-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-1.6.3-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `AI-Mate-1.6.3-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
 | `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
 > macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如提示

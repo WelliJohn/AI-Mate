@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Blocks, Bot, CheckCircle2, CircleAlert, FolderLock, LoaderCircle, MessageSquareText, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Settings2, ShieldAlert, ShieldCheck, Sparkles, Workflow, X, CalendarClock } from 'lucide-react'
+import { AudioLines, Blocks, Bot, CheckCircle2, CircleAlert, Film, FolderLock, LoaderCircle, MessageSquareText, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Settings2, ShieldAlert, ShieldCheck, Sparkles, Workflow, X, CalendarClock } from 'lucide-react'
 import type { Activity, AgentMode, AppSettings, BootstrapData, CredentialReference, CredentialState, NotificationChannel, PermissionDecision, PermissionPromptRequest, ProviderProfile, RunEvent, Session, Subtask, Workflow as WorkflowType } from '@shared/types'
 import { Logo, Modal } from './components/ui'
 import { mergeSessionMetadata } from '@shared/data'
@@ -19,14 +19,18 @@ import AgentsPage from './pages/AgentsPage'
 import ConnectionsPage from './pages/ConnectionsPage'
 import FilesPage from './pages/FilesPage'
 import SchedulesPage from './pages/SchedulesPage'
+import MeetingsPage from './pages/MeetingsPage'
+import VideosPage from './pages/VideosPage'
 import SettingsPage, { type SettingsTab } from './pages/SettingsPage'
 import PermissionDialog from './components/PermissionDialog'
 import ProviderPanel from './components/ProviderPanel'
-import { setDesktopPlatform, hasPrimaryModifier, modKeyLabel } from '@shared/platform'
+import { setDesktopPlatform, hasPrimaryModifier, keyStoreName, modKeyLabel } from '@shared/platform'
 
-type View = 'workbench' | 'workflows' | 'skills' | 'agents' | 'connections' | 'files' | 'schedules' | 'settings'
+type View = 'workbench' | 'meetings' | 'videos' | 'workflows' | 'skills' | 'agents' | 'connections' | 'files' | 'schedules' | 'settings'
 const navigation = [
   { id: 'workbench' as const, name: '智能办公', icon: MessageSquareText },
+  { id: 'meetings' as const, name: '会议纪要', icon: AudioLines },
+  { id: 'videos' as const, name: '文生视频', icon: Film },
   { id: 'workflows' as const, name: '工作流', icon: Workflow },
   { id: 'schedules' as const, name: '定时任务', icon: CalendarClock },
 ]
@@ -322,13 +326,15 @@ export default function App() {
         <div>
           <strong>{invalidProviders.length > 0 ? `${invalidProviders.length} 个模型 API Key 已失效` : `${expiredCredentials.length} 个应用凭证已过期或失效`}</strong>
           <p>{invalidProviders.length > 0
-            ? '常见于未签名预览版更新后签名变化，或系统钥匙串变化。已保存的密文无法解密，请重新填写 API Key；会话和文件不受影响。'
+            ? `常见于未签名预览版更新后签名变化，或${keyStoreName()}变化。已保存的密文无法解密，请重新填写 API Key；会话和文件不受影响。`
             : '重新配置后即可继续使用，已保存的会话和文件不受影响。'}</p>
         </div>
         <button className="secondary-button small" onClick={() => setSettingsTab(credentialTarget)}>去处理</button>
         <button className="icon-button" aria-label="关闭凭证提示" title="关闭提示" onClick={() => setCredentialNoticeDismissed(true)}><X size={15} /></button>
       </div>}
       {view === 'workbench' && <Workbench sessions={data.sessions} activeId={activeId} agents={data.agents} skills={data.skills} providers={providers} currentModel={currentModel} onModelChange={changeModel} onOpenModelSettings={() => setSettingsTab('providers')} activities={activities} subtasks={subtasks} onSelect={(id) => void selectSession(id)} onCreate={createSession} onDelete={deleteSession} onUpdate={updateSession} onSend={(id, input, attachments, skillIds) => window.desktop.sendMessage(id, input, attachments, skillIds)} onRegenerate={regenerateMessage} debugLogging={data.settings.debugLogging} onOpenWorkspace={(p) => { setFileLocation(p); setView('files') }} onSaveWorkflow={saveAsWorkflow} notify={notify} />}
+      {view === 'meetings' && <MeetingsPage notify={notify} onOpenAsrSettings={() => setSettingsTab('asr')} />}
+      {view === 'videos' && <VideosPage notify={notify} onOpenVideoSettings={() => setSettingsTab('video')} />}
       {view === 'workflows' && <WorkflowsPage workflows={data.workflows} skills={data.skills} onChange={(workflows) => setData({ ...data, workflows })} onRun={runWorkflow} notify={notify} />}
       {view === 'schedules' && <SchedulesPage defaultWorkspace={data.defaultWorkspace} settings={data.settings} onConfigureNotifications={configureNotifications} notify={notify} />}
       {view === 'skills' && <SkillsPage skills={data.skills} onChange={(skills) => setData({ ...data, skills })} notify={notify} />}
