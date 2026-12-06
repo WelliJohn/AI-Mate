@@ -5,6 +5,18 @@
 
 ## [Unreleased]
 
+## [1.6.5] — 2026-12-06
+
+### 修复（Fixed）
+
+- **修复 Windows 单测 `--import` 路径**：`ensure-release` 测试把 Windows 绝对路径直接传给
+  Node 的 `--import`，被当成 `c:` 协议，子进程在预加载 mock 前就退出，四个用例全部失败。
+  改为 `pathToFileURL()` 生成 `file://` URL，macOS / Windows 行为一致，并在断言失败时输出
+  stderr 便于定位。
+- **Windows 发布链路继续补齐**：沿用 1.6.4 的 Electron 显式安装与镜像配置，以及
+  `AIMATE_UNSIGNED_PREVIEW` 测试隔离；1.6.5 重新发布 Windows x64 / arm64 安装包、
+  x64 绿色版与 `latest.yml`。
+
 ## [1.6.4] — 2026-12-06
 
 ### 修复（Fixed）

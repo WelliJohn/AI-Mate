@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const scriptPath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -60,7 +60,9 @@ function run(env: Record<string, string>, list: unknown[]) {
   listPath = path.join(dir, 'list.json')
   fs.writeFileSync(callsPath, '[]')
   fs.writeFileSync(listPath, JSON.stringify(list))
-  const result = spawnSync(process.execPath, ['--import', preloadPath, scriptPath], {
+  // Windows 的绝对路径（C:\...）会被 Node 解析成 c: 协议；统一转成 file:// URL，
+  // 让 --import 在 macOS / Windows 行为一致。
+  const result = spawnSync(process.execPath, ['--import', pathToFileURL(preloadPath).href, scriptPath], {
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -98,7 +100,7 @@ afterEach(() => {
 describe('ensure-release 未签名预览模式', () => {
   it('无现存 Release 时以 prerelease 创建，并在说明顶部加风险提示', () => {
     const result = run({ AIMATE_UNSIGNED_PREVIEW: '1' }, [])
-    expect(result.status).toBe(0)
+    expect(result.status, result.stderr).toBe(0)
     const post = result.calls.find((call) => call.method === 'POST')
     expect(post).toBeDefined()
     expect(post?.body).toMatchObject({
@@ -114,7 +116,7 @@ describe('ensure-release 未签名预览模式', () => {
       { AIMATE_UNSIGNED_PREVIEW: '1' },
       [{ id: 7, tag_name: 'v1.5.3', draft: false, prerelease: false, body: '旧说明' }],
     )
-    expect(result.status).toBe(0)
+    expect(result.status, result.stderr).toBe(0)
     expect(result.calls.some((call) => call.method === 'POST')).toBe(false)
     const patch = result.calls.find((call) => call.method === 'PATCH')
     expect(patch?.url).toContain('/releases/7')
@@ -125,7 +127,7 @@ describe('ensure-release 未签名预览模式', () => {
 
   it('默认（未设置开关）仍创建正式 Release', () => {
     const result = run({}, [])
-    expect(result.status).toBe(0)
+    expect(result.status, result.stderr).toBe(0)
     const post = result.calls.find((call) => call.method === 'POST')
     expect(post?.body).toMatchObject({ prerelease: false })
     expect(String(post?.body?.body)).not.toContain('未签名预览版')
@@ -136,7 +138,7 @@ describe('ensure-release 未签名预览模式', () => {
       {},
       [{ id: 8, tag_name: 'v1.5.3', draft: false, prerelease: true, body: '含未签名预览版提示的旧说明' }],
     )
-    expect(result.status).toBe(0)
+    expect(result.status, result.stderr).toBe(0)
     const patch = result.calls.find((call) => call.method === 'PATCH')
     expect(patch?.body).toEqual({ prerelease: false })
   })
