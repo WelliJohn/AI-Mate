@@ -130,8 +130,33 @@ function createWindow(): void {
             )
             await new Promise((resolve) => setTimeout(resolve, 400))
           }
-          // 截图前把指针移出内容区，避免卡片 hover 高亮进入画面（仅截图模式）。
+          // 可选：截图前切换到指定工作区（例如 meetings / videos），用于生成 README 截图。
+          if (process.env.SHOT_VIEW) {
+            const view = JSON.stringify(process.env.SHOT_VIEW)
+            await mainWindow!.webContents.executeJavaScript(
+              `(() => { const target = document.querySelector('.nav-button[data-view=' + ${view} + ']'); if (target instanceof HTMLElement) { target.click(); return true } return false })()`,
+            )
+            await new Promise((resolve) => setTimeout(resolve, 1000))
+          }
+          // 可选：选中列表第一条记录，展示详情区域（仅截图模式）。
+          if (process.env.SHOT_SELECT_FIRST === '1') {
+            await mainWindow!.webContents.executeJavaScript(
+              `(() => { const target = document.querySelector('.meeting-list-item, .video-list-item'); if (target instanceof HTMLElement) { target.click(); return true } return false })()`,
+            )
+            await new Promise((resolve) => setTimeout(resolve, 1200))
+          }
+          // 可选：把会议详情切到「会议纪要」标签页（仅截图模式）。
+          if (process.env.SHOT_MEETING_TAB === 'minutes') {
+            await mainWindow!.webContents.executeJavaScript(
+              `(() => { const tabs = document.querySelectorAll('.meeting-tabs button'); const target = tabs[1]; if (target instanceof HTMLElement) { target.click(); return true } return false })()`,
+            )
+            await new Promise((resolve) => setTimeout(resolve, 500))
+          }
+          // 截图前把指针移出内容区，并清除焦点环，避免 hover / focus 高亮进入画面（仅截图模式）。
           mainWindow!.webContents.sendInputEvent({ type: 'mouseMove', x: 8, y: 8 })
+          await mainWindow!.webContents.executeJavaScript(
+            '(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); return true })()',
+          )
           await new Promise((resolve) => setTimeout(resolve, 200))
           const target = process.env.SHOT_OUT || path.join(app.getPath('temp'), 'aimate-onboarding.png')
           const image = await mainWindow!.webContents.capturePage()

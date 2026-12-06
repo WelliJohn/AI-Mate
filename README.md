@@ -33,7 +33,7 @@
 
 <img src="./docs/assets/workbench.png" alt="AI Mate 智能办公工作台" width="820" />
 
-<sub>💬 多模型对话 · 🤖 Agent 工具调用 · 📄 文档生产 · 🔐 全本地运行</sub>
+<sub>💬 多模型对话 · 🎙️ 会议纪要 · 🎬 文生视频 · 📄 文档生产 · 🔐 全本地运行</sub>
 
 <br/>
 
@@ -205,13 +205,29 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 🖼️ 产品预览
 
-### 60 秒看懂：从场景卡片到成品文档
-
-> 下面的演示通过仓库自带脚本 `ai-mate-mac/scripts/record-demo-gif.sh` 录制
-> （ffmpeg 屏幕录制 + 调色板两遍压缩），运行脚本即可复现并替换为你自己的演示。
+### 智能办公工作台
+对话、AI Agent 工具调用、会话历史与模型快速切换集中在同一工作空间，流式逐字输出，可直接产出 Word / PPT / Excel / PDF。
 
 <p align="center">
-  <img src="./docs/assets/demo-scenario.gif" alt="AI Mate 场景模板演示：点击周报卡片到生成 Word/PDF" width="820" />
+  <img src="./docs/assets/workbench.png" alt="智能办公工作台：多模型对话、Agent 工具调用、会话历史与文档生产" width="820" />
+</p>
+
+### 会议纪要
+录音或上传音频，自动生成带时间戳、区分发言人的转写文稿，并提炼结构化会议纪要；音频、文稿与纪要全程保存在本机。
+
+<p align="center">
+  <img src="./docs/assets/meetings.png" alt="会议纪要：录音或上传音频，生成带时间戳、区分发言人的转写文稿" width="820" />
+</p>
+
+<p align="center">
+  <img src="./docs/assets/meetings-minutes.png" alt="会议纪要：自动提炼摘要、讨论观点、会议决议、待办清单与遗留问题，支持简洁 / 正式风格切换" width="820" />
+</p>
+
+### 文生视频
+用一句话描述画面，调用通义万相或火山 Seedance 生成视频；任务在后台异步执行，完成后自动下载到本机。
+
+<p align="center">
+  <img src="./docs/assets/videos.png" alt="文生视频：画面描述、比例 / 分辨率 / 时长设置，任务后台生成并自动下载" width="820" />
 </p>
 
 ### 首启模型服务引导
@@ -219,13 +235,6 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 <p align="center">
   <img src="./docs/assets/onboarding.png" alt="首启模型服务引导" width="780" />
-</p>
-
-### 智能办公工作台
-对话、AI Agent、会话历史与模型快速切换集中在同一工作空间，SSE 流式逐字输出。
-
-<p align="center">
-  <img src="./docs/assets/workbench.png" alt="智能办公工作台" width="780" />
 </p>
 
 ### 模型服务管理

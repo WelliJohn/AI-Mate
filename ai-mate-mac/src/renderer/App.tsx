@@ -369,7 +369,7 @@ export default function App() {
 function NavButton({ item, active, shortcut, onClick }: { item: { id: View; name: string; icon: typeof Bot }; active: boolean; shortcut?: number; onClick: () => void }) {
   const Icon = item.icon
   const label = shortcut ? `${item.name}（${modKeyLabel()} ${shortcut}）` : item.name
-  return <button className={`nav-button ${active ? 'active' : ''}`} title={label} aria-label={label} onClick={onClick}><Icon size={17} /><span>{item.name}</span>{active && <span className="nav-active-dot" />}</button>
+  return <button className={`nav-button ${active ? 'active' : ''}`} data-view={item.id} title={label} aria-label={label} onClick={onClick}><Icon size={17} /><span>{item.name}</span>{active && <span className="nav-active-dot" />}</button>
 }
 function cleanError(value: string): string { return value.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '').replace(/^Error: /, '') }
 function errorDuration(text: string): number { return text.length > 120 ? 10000 : 5000 }
