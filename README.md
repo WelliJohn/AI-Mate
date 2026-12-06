@@ -460,12 +460,6 @@ CI 中的 License Check 工作流会自动拦截强 Copyleft 依赖，守护合�
 
 <br/>
 
-<img src="https://api.star-history.com/svg?repos=WelliJohn/AI-Mate&type=Date" alt="Star History Chart" width="760" />
-
-<sub>📈 Star History · 感谢每一位 Star 的朋友</sub>
-
-<br/>
-
 <sub>Copyright (c) 2026 AI Mate · Contact: wellijohn1991@gmail.com</sub>
 
 </div>
