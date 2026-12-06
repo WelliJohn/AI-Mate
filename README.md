@@ -18,7 +18,7 @@
 [![Electron](https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge&logo=electron)](./ai-mate-mac)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-22c55e?style=for-the-badge)](./CONTRIBUTING.md)
 
-[![Latest Release](https://img.shields.io/github/v/release/WelliJohn/AI-Mate?style=for-the-badge&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=7c3aed)](https://github.com/WelliJohn/AI-Mate/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/WelliJohn/AI-Mate?style=for-the-badge&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=7c3aed&include_prereleases)](https://github.com/WelliJohn/AI-Mate/releases)
 [![Total Downloads](https://img.shields.io/github/downloads/WelliJohn/AI-Mate/total?style=for-the-badge&logo=github&label=%E4%B8%8B%E8%BD%BD%E9%87%8F)](https://github.com/WelliJohn/AI-Mate/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/WelliJohn/AI-Mate?style=for-the-badge&logo=github&label=Stars&color=FFD866)](https://github.com/WelliJohn/AI-Mate/stargazers)
 [![GitHub Forks](https://img.shields.io/github/forks/WelliJohn/AI-Mate?style=for-the-badge&logo=github&label=Forks)](https://github.com/WelliJohn/AI-Mate/network/members)
@@ -65,7 +65,7 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 ### ⏱️ 30 秒上手
 
-1. **[下载安装](https://github.com/WelliJohn/AI-Mate/releases/latest)**（macOS / Windows 双平台，免配置）
+1. **[下载安装](https://github.com/WelliJohn/AI-Mate/releases)**（macOS / Windows 双平台，免配置）
 2. 打开后在首启引导里挑一个厂商模板 → **粘贴你的 API Key** → 点「测试连接」
 3. 在空会话页**点一张场景卡片**（周报 / PPT / 会议纪要 / 表格分析等 12 个内置场景），
    任务提示词和执行模式会自动填好，直接发送即可拿到 Word / PPT / Excel / PDF 成品
@@ -447,7 +447,7 @@ CI 中的 License Check 工作流会自动拦截强 Copyleft 依赖，守护合�
 
 欢迎点 Star 让更多人看到它，也欢迎 Issue 与 PR 一起把它做得更好。
 
-👉 **[点亮 Star](https://github.com/WelliJohn/AI-Mate/stargazers)** · **[下载最新版本](https://github.com/WelliJohn/AI-Mate/releases/latest)** · **[Watch 追踪更新](https://github.com/WelliJohn/AI-Mate/releases)**
+👉 **[点亮 Star](https://github.com/WelliJohn/AI-Mate/stargazers)** · **[下载最新版本](https://github.com/WelliJohn/AI-Mate/releases)** · **[Watch 追踪更新](https://github.com/WelliJohn/AI-Mate/releases)**
 
 <br/>
 
