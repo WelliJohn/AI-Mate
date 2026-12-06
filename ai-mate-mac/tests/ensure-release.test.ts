@@ -64,6 +64,9 @@ function run(env: Record<string, string>, list: unknown[]) {
     encoding: 'utf8',
     env: {
       ...process.env,
+      // CI 的 job 级 env 会带上 AIMATE_UNSIGNED_PREVIEW=1；这里显式清空，
+      // 让每个用例只通过 ...env 控制预览模式，避免「默认正式版」用例被环境污染。
+      AIMATE_UNSIGNED_PREVIEW: '',
       GH_TOKEN: 'dummy-token',
       AIMATE_RELEASE_TAG: 'v1.5.3',
       GITHUB_REPOSITORY: 'WelliJohn/AI-Mate',

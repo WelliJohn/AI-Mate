@@ -5,6 +5,23 @@
 
 ## [Unreleased]
 
+## [1.6.4] — 2026-12-06
+
+### 修复（Fixed）
+
+- **补齐 Windows 安装包发布**：1.6.3 的 Windows 工作流在单元测试步骤失败，Release 只有
+  macOS 产物。1.6.4 修复后重新发布 Windows x64 / arm64 的 NSIS 安装包、x64 绿色版与
+  `latest.yml`，两个平台从同一版本恢复完整交付。
+- **修复 Windows 单测环境变量污染**：CI job 级的 `AIMATE_UNSIGNED_PREVIEW=1` 会透传给
+  `ensure-release` 子进程，导致「默认正式版」用例误判；测试内显式清空该变量，用例只按
+  自身参数控制预览模式。
+- **修复 Windows 单测 Electron 懒下载失败**：Electron 45 不再在 `npm ci` 时自动下载二进制，
+  测试导入 `electron` 时才触发下载；Windows runner 访问 GitHub Releases 超时会让
+  `store.test` 直接失败。CI 现在显式执行 `node node_modules/electron/install.js`，并为
+  Electron / electron-builder 配置镜像。
+- **平台回退更稳健**：缺少 `navigator` 的 Node / CI 环境按 `process.platform` 判定，
+  不再固定回退到 `darwin`。
+
 ## [1.6.3] — 2026-12-05
 
 ### 新增（Added）
