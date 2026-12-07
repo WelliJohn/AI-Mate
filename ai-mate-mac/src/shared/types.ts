@@ -83,6 +83,14 @@ export interface Attachment {
   createdAt: number
 }
 
+/** 会话运行期间暂存、待上一轮任务结束后自动发送的消息。 */
+export interface PendingMessage {
+  id: string
+  input: string
+  attachments: Attachment[]
+  skillIds?: string[]
+}
+
 export interface ToolCallRecord {
   id: string
   name: string

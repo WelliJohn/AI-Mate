@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AudioLines, Blocks, Bot, CheckCircle2, CircleAlert, Film, FolderLock, LoaderCircle, MessageSquareText, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Settings2, ShieldAlert, ShieldCheck, Sparkles, Workflow, X, CalendarClock } from 'lucide-react'
-import type { Activity, AgentMode, AppSettings, BootstrapData, CredentialReference, CredentialState, NotificationChannel, PermissionDecision, PermissionPromptRequest, ProviderProfile, RunEvent, Session, Subtask, Workflow as WorkflowType } from '@shared/types'
+import type { Activity, AgentMode, AppSettings, Attachment, BootstrapData, CredentialReference, CredentialState, NotificationChannel, PendingMessage, PermissionDecision, PermissionPromptRequest, ProviderProfile, RunEvent, Session, Subtask, Workflow as WorkflowType } from '@shared/types'
 import { Logo, Modal } from './components/ui'
 import { mergeSessionMetadata } from '@shared/data'
 import Workbench from './components/Workbench'
@@ -66,6 +66,20 @@ export default function App() {
   const initialized = useRef(false)
   const runIds = useRef<Record<string, string>>({})
   const notify = useCallback((text: string, error = false) => setToast({ text: cleanError(text), error }), [])
+  // 当前对话运行期间输入的消息先进入待发送队列，等本轮任务结束后按顺序自动发送。
+  const pendingRef = useRef<Record<string, PendingMessage[]>>({})
+  const [pendingSends, setPendingSends] = useState<Record<string, PendingMessage[]>>({})
+  const sessionsRef = useRef<Session[]>([])
+  const activeRunsRef = useRef<Set<string>>(new Set())
+  const flushPendingRef = useRef<(sessionId: string) => void>(() => {})
+  const commitPending = useCallback((next: Record<string, PendingMessage[]>) => {
+    pendingRef.current = next
+    setPendingSends(next)
+  }, [])
+  const removePending = useCallback((sessionId: string, itemId: string) => {
+    commitPending({ ...pendingRef.current, [sessionId]: (pendingRef.current[sessionId] || []).filter((item) => item.id !== itemId) })
+  }, [commitPending])
+  useEffect(() => { sessionsRef.current = data?.sessions || [] }, [data?.sessions])
 
   const hasProvider = providers.some((p) => (p.activeModelId || p.models[0]?.id))
   const currentModel = currentModelKey(providers)
@@ -77,6 +91,46 @@ export default function App() {
     try { await window.desktop.respondPermission(id, decision) }
     catch (error) { notify(String(error), true) }
   }, [permissionRequest, notify])
+
+  const flushPending = useCallback((sessionId: string) => {
+    const queue = pendingRef.current[sessionId]
+    if (!queue?.length) return
+    const [item, ...rest] = queue
+    commitPending({ ...pendingRef.current, [sessionId]: rest })
+    const requeue = () => commitPending({ ...pendingRef.current, [sessionId]: [item, ...(pendingRef.current[sessionId] || [])] })
+    void window.desktop.sendMessage(sessionId, item.input, item.attachments, item.skillIds).catch((error) => {
+      const message = cleanError(String(error))
+      requeue()
+      // 主进程刚结束上一轮时可能仍短暂持有运行中的控制器，稍后重试即可。
+      if (/已有任务在运行/.test(message)) {
+        window.setTimeout(() => flushPendingRef.current(sessionId), 800)
+        return
+      }
+      notify(`待发送消息自动发送失败：${message}`, true)
+    })
+  }, [commitPending, notify])
+  useEffect(() => { flushPendingRef.current = flushPending }, [flushPending])
+
+  const sendMessage = useCallback((id: string, input: string, attachments: Attachment[], skillIds?: string[]) => {
+    const enqueue = () => {
+      const item: PendingMessage = { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, input, attachments, skillIds }
+      commitPending({ ...pendingRef.current, [id]: [...(pendingRef.current[id] || []), item] })
+      notify('已加入待发送列表，当前任务完成后自动发送')
+    }
+    const session = sessionsRef.current.find((item) => item.id === id)
+    if (activeRunsRef.current.has(id) || session?.status === 'running' || session?.status === 'planning') {
+      enqueue()
+      return Promise.resolve()
+    }
+    return window.desktop.sendMessage(id, input, attachments, skillIds).catch((error) => {
+      // 状态事件存在瞬时延迟时，主进程会以“已有任务在运行”拒绝，这里兜底转存为待发送。
+      if (/已有任务在运行/.test(cleanError(String(error)))) {
+        enqueue()
+        return
+      }
+      throw error
+    })
+  }, [commitPending, notify])
 
   const reportLoadFailure = useCallback((message: string) => setLoadError(cleanError(message)), [])
   const loadBootstrap = useCallback(async () => {
@@ -122,6 +176,9 @@ export default function App() {
       [event.sessionId]: (current[event.sessionId] || []).map((activity) => activity.runId === event.runId && activity.status === 'running' ? { ...activity, status: event.status === 'completed' ? 'completed' : 'failed' } : activity),
     }))
     if (event.type === 'subtasks') setSubtasks((current) => ({ ...current, [event.sessionId]: event.subtasks }))
+    if (event.type === 'status' && (event.status === 'planning' || event.status === 'running')) {
+      activeRunsRef.current.add(event.sessionId)
+    }
     if (event.type === 'status' && (event.status === 'planning' || event.status === 'running') && runIds.current[event.sessionId] !== event.runId) {
       runIds.current[event.sessionId] = event.runId
       setSubtasks((current) => ({ ...current, [event.sessionId]: [] }))
@@ -137,7 +194,11 @@ export default function App() {
         return { ...session, status: event.status }
       }) } : current)
     }
-  }), [])
+    if (event.type === 'done') {
+      activeRunsRef.current.delete(event.sessionId)
+      flushPending(event.sessionId)
+    }
+  }), [flushPending])
 
   const endSession = useCallback(async (id: string | null) => {
     if (!id) return
@@ -173,6 +234,11 @@ export default function App() {
       await window.desktop.deleteSession(id)
       const remaining = data.sessions.filter((session) => session.id !== id)
       setData({ ...data, sessions: remaining })
+      if (pendingRef.current[id]?.length) {
+        const next = { ...pendingRef.current }
+        delete next[id]
+        commitPending(next)
+      }
       if (activeId === id) setActiveId(remaining[0]?.id || null)
       notify('会话已删除')
     } catch (error) { notify(String(error), true) }
@@ -332,7 +398,7 @@ export default function App() {
         <button className="secondary-button small" onClick={() => setSettingsTab(credentialTarget)}>去处理</button>
         <button className="icon-button" aria-label="关闭凭证提示" title="关闭提示" onClick={() => setCredentialNoticeDismissed(true)}><X size={15} /></button>
       </div>}
-      {view === 'workbench' && <Workbench sessions={data.sessions} activeId={activeId} agents={data.agents} skills={data.skills} providers={providers} currentModel={currentModel} onModelChange={changeModel} onOpenModelSettings={() => setSettingsTab('providers')} activities={activities} subtasks={subtasks} onSelect={(id) => void selectSession(id)} onCreate={createSession} onDelete={deleteSession} onUpdate={updateSession} onSend={(id, input, attachments, skillIds) => window.desktop.sendMessage(id, input, attachments, skillIds)} onRegenerate={regenerateMessage} debugLogging={data.settings.debugLogging} onOpenWorkspace={(p) => { setFileLocation(p); setView('files') }} onSaveWorkflow={saveAsWorkflow} notify={notify} />}
+      {view === 'workbench' && <Workbench sessions={data.sessions} activeId={activeId} agents={data.agents} skills={data.skills} providers={providers} currentModel={currentModel} onModelChange={changeModel} onOpenModelSettings={() => setSettingsTab('providers')} activities={activities} subtasks={subtasks} onSelect={(id) => void selectSession(id)} onCreate={createSession} onDelete={deleteSession} onUpdate={updateSession} onSend={sendMessage} onRegenerate={regenerateMessage} debugLogging={data.settings.debugLogging} onOpenWorkspace={(p) => { setFileLocation(p); setView('files') }} onSaveWorkflow={saveAsWorkflow} notify={notify} pendingSends={activeId ? pendingSends[activeId] || [] : []} onRemovePending={(itemId) => { if (activeId) removePending(activeId, itemId) }} onFlushPending={() => { if (activeId) flushPending(activeId) }} />}
       {view === 'meetings' && <MeetingsPage notify={notify} onOpenAsrSettings={() => setSettingsTab('asr')} />}
       {view === 'videos' && <VideosPage notify={notify} onOpenVideoSettings={() => setSettingsTab('video')} />}
       {view === 'workflows' && <WorkflowsPage workflows={data.workflows} skills={data.skills} onChange={(workflows) => setData({ ...data, workflows })} onRun={runWorkflow} notify={notify} />}

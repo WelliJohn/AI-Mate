@@ -8,8 +8,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CircleStop, FileText, LoaderCircle, Paperclip, Send, ShieldAlert, ShieldCheck, Sparkles, X, Zap } from 'lucide-react'
-import type { AgentMode, Attachment, ExecutionMode, PermissionMode, ProviderProfile, SkillDefinition } from '@shared/types'
+import { CircleStop, Clock3, FileText, LoaderCircle, Paperclip, Send, ShieldAlert, ShieldCheck, Sparkles, X, Zap } from 'lucide-react'
+import type { AgentMode, Attachment, ExecutionMode, PendingMessage, PermissionMode, ProviderProfile, SkillDefinition } from '@shared/types'
 import { EXECUTION_MODES, EXECUTION_MODE_PROFILES } from '@shared/data'
 import ModelSwitcher from './ModelSwitcher'
 
@@ -56,7 +56,7 @@ function formatNames(items: Attachment[], limit = 3): string {
   return rest > 0 ? `${names.join('、')} 等 ${items.length} 个文件` : names.join('、')
 }
 
-export default function Composer({ sessionId, mode, executionMode, permissionMode, running, providers, currentModel, onModelChange, onOpenModelSettings, onExecutionModeChange, onPermissionModeChange, onSend, notify, skills }: { sessionId: string; mode: AgentMode; executionMode: ExecutionMode; permissionMode: PermissionMode; running: boolean; providers: ProviderProfile[]; currentModel: string; onModelChange: (providerId: string, modelId: string) => Promise<void>; onOpenModelSettings: () => void; onExecutionModeChange: (mode: ExecutionMode) => void; onPermissionModeChange: () => void; onSend: (id: string, input: string, attachments: Attachment[], skillIds?: string[]) => Promise<void>; notify: (message: string, error?: boolean) => void; skills: SkillDefinition[] }) {
+export default function Composer({ sessionId, mode, executionMode, permissionMode, running, pending, onPendingRemove, onPendingFlush, providers, currentModel, onModelChange, onOpenModelSettings, onExecutionModeChange, onPermissionModeChange, onSend, notify, skills }: { sessionId: string; mode: AgentMode; executionMode: ExecutionMode; permissionMode: PermissionMode; running: boolean; pending: PendingMessage[]; onPendingRemove: (itemId: string) => void; onPendingFlush: () => void; providers: ProviderProfile[]; currentModel: string; onModelChange: (providerId: string, modelId: string) => Promise<void>; onOpenModelSettings: () => void; onExecutionModeChange: (mode: ExecutionMode) => void; onPermissionModeChange: () => void; onSend: (id: string, input: string, attachments: Attachment[], skillIds?: string[]) => Promise<void>; notify: (message: string, error?: boolean) => void; skills: SkillDefinition[] }) {
   const [states, setStates] = useState<Record<string, ComposerState>>(() => Object.fromEntries(stateCache))
   const [sending, setSending] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -73,7 +73,6 @@ export default function Composer({ sessionId, mode, executionMode, permissionMod
     })
   }, [])
   const selectFiles = useCallback(async () => {
-    if (running) return
     const targetId = sessionId
     setUploading(true)
     try {
@@ -94,7 +93,7 @@ export default function Composer({ sessionId, mode, executionMode, permissionMod
       }
     } catch (error) { notify(String(error), true) }
     finally { setUploading(false) }
-  }, [notify, running, sessionId, updateState])
+  }, [notify, sessionId, updateState])
   useEffect(() => {
     const listener = () => textareaRef.current?.focus()
     const suggestion = (event: Event) => {
@@ -168,7 +167,7 @@ export default function Composer({ sessionId, mode, executionMode, permissionMod
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() }
   }
   const send = async () => {
-    if ((!draft.trim() && !attachments.length) || running || sending || uploading) return
+    if ((!draft.trim() && !attachments.length) || sending || uploading) return
     const targetId = sessionId
     const text = draft.trim()
     const files = attachments
@@ -184,6 +183,20 @@ export default function Composer({ sessionId, mode, executionMode, permissionMod
     finally { setSending(false) }
   }
   return <div className="composer-wrap"><div className={`composer ${running ? 'is-running' : ''}`}>
+    {pending.length > 0 && <div className="pending-list" role="status" aria-live="polite">
+      <div className="pending-list-head"><Clock3 size={12} /><span>待发送 {pending.length} 条{running ? ' · 当前任务完成后自动发送' : ' · 可立即发送'}</span>{!running && <button className="pending-flush" type="button" onClick={onPendingFlush}>立即发送</button>}</div>
+      <div className="pending-items">
+        {pending.map((item, index) => {
+          const preview = item.input.trim() || (item.attachments.length ? `附件：${item.attachments[0].name}${item.attachments.length > 1 ? ` 等 ${item.attachments.length} 个文件` : ''}` : '（无文字内容）')
+          return <div className="pending-item" key={item.id}>
+            <span className="pending-order">{index + 1}</span>
+            <span className="pending-preview" title={preview}>{preview}</span>
+            {item.attachments.length > 0 && <span className="pending-files" title={`包含 ${item.attachments.length} 个附件`}><Paperclip size={10} />{item.attachments.length}</span>}
+            <button className="pending-remove" type="button" title="从待发送列表移除" aria-label="从待发送列表移除" onClick={() => onPendingRemove(item.id)}><X size={11} /></button>
+          </div>
+        })}
+      </div>
+    </div>}
     {attachments.length > 0 && (
       <div className="attachment-list">
         {attachments.map((attachment) => (
@@ -205,11 +218,11 @@ export default function Composer({ sessionId, mode, executionMode, permissionMod
     )}
     <div className="slash-anchor">
       {slash.open && slashMatches.length > 0 && <div className="slash-menu" role="listbox">{slashMatches.map((item, index) => <button key={item.id} role="option" aria-selected={index === slash.index} className={`slash-option ${index === slash.index ? 'active' : ''} ${item.enabled ? '' : 'disabled-skill'}`} onMouseEnter={() => setSlash((current) => ({ ...current, index }))} onMouseDown={(event) => { event.preventDefault(); chooseSkill(item) }}><span className="slash-cmd">/{item.id}</span><span className="slash-desc">{item.name} · {item.description}</span>{!item.enabled && <span className="slash-off-tag">未启用</span>}</button>)}</div>}
-      <textarea ref={textareaRef} value={draft} onChange={(event) => handleDraftChange(event.target.value)} onKeyDown={handleKeyDown} placeholder={running ? '任务正在执行，可点击右侧按钮停止…' : mode === 'team' ? '描述复杂目标或上传资料，交给专业团队协作…' : '输入任务或上传文件，输入 / 可指定技能，Enter 发送…'} disabled={running} rows={3} />
+      <textarea ref={textareaRef} value={draft} onChange={(event) => handleDraftChange(event.target.value)} onKeyDown={handleKeyDown} placeholder={running ? '当前任务执行中，可继续输入，发送后会加入待发送列表并自动执行…' : mode === 'team' ? '描述复杂目标或上传资料，交给专业团队协作…' : '输入任务或上传文件，输入 / 可指定技能，Enter 发送…'} rows={3} />
     </div>
     <div className="execution-mode-row"><div className="execution-mode-picker" role="group" aria-label="执行模式">{executionModes.map(([id, profile]) => <button type="button" key={id} disabled={running} aria-pressed={executionMode === id} className={executionMode === id ? 'active' : ''} title={`${profile.name}：${profile.description}`} onClick={() => onExecutionModeChange(id)}><span className="execution-mode-name">{profile.name}</span></button>)}</div></div>
-    <div className="composer-footer"><div><button className="attach-button" disabled={running || uploading} title="上传文件到当前工作区（单个最大 25MB）" onClick={() => void selectFiles()}>{uploading ? <LoaderCircle size={15} className="spin" /> : <Paperclip size={15} />}<span>{uploading ? '上传中' : '附件'}</span></button><button className={`composer-permission-button ${permissionMode === 'full' ? 'full-access' : ''}`} disabled={running} title={permissionMode === 'full' ? '完全访问已开启，点击恢复默认询问授权' : '默认询问授权；点击开启完全访问模式'} onClick={onPermissionModeChange}>{permissionMode === 'full' ? <ShieldAlert size={14} /> : <ShieldCheck size={14} />}<span>{permissionMode === 'full' ? '完全访问' : '询问授权'}</span></button><span className="composer-mode"><Sparkles size={13} />{modeDescriptions[mode]}</span></div><div className="composer-send-actions"><ModelSwitcher providers={providers} current={currentModel} running={running} onChange={onModelChange} onOpenSettings={() => { setSlash((current) => ({ ...current, open: false })); onOpenModelSettings() }} notify={notify} />{running ? <button className="stop-button" onClick={() => void window.desktop.cancelRun(sessionId)}><CircleStop size={16} />停止</button> : <button className="send-button" aria-label="发送" disabled={(!draft.trim() && !attachments.length) || sending || uploading} onClick={() => void send()}><Send size={17} /></button>}</div></div>
-  </div><p className="composer-hint"><Zap size={12} />支持文档、表格与图片 · Enter 发送，Shift + Enter 换行 · 输入 / 使用技能</p></div>
+    <div className="composer-footer"><div><button className="attach-button" disabled={uploading} title="上传文件到当前工作区（单个最大 25MB）" onClick={() => void selectFiles()}>{uploading ? <LoaderCircle size={15} className="spin" /> : <Paperclip size={15} />}<span>{uploading ? '上传中' : '附件'}</span></button><button className={`composer-permission-button ${permissionMode === 'full' ? 'full-access' : ''}`} disabled={running} title={permissionMode === 'full' ? '完全访问已开启，点击恢复默认询问授权' : '默认询问授权；点击开启完全访问模式'} onClick={onPermissionModeChange}>{permissionMode === 'full' ? <ShieldAlert size={14} /> : <ShieldCheck size={14} />}<span>{permissionMode === 'full' ? '完全访问' : '询问授权'}</span></button><span className="composer-mode"><Sparkles size={13} />{modeDescriptions[mode]}</span></div><div className="composer-send-actions"><ModelSwitcher providers={providers} current={currentModel} running={running} onChange={onModelChange} onOpenSettings={() => { setSlash((current) => ({ ...current, open: false })); onOpenModelSettings() }} notify={notify} />{running && <button className="stop-button" onClick={() => void window.desktop.cancelRun(sessionId)}><CircleStop size={16} />停止</button>}<button className="send-button" aria-label={running ? '加入待发送列表' : '发送'} title={running ? '加入待发送列表，当前任务完成后自动发送' : '发送'} disabled={(!draft.trim() && !attachments.length) || sending || uploading} onClick={() => void send()}><Send size={17} /></button></div></div>
+  </div><p className="composer-hint"><Zap size={12} />{running ? '当前任务执行中，Enter 会将内容加入待发送列表，完成后按顺序自动发送' : '支持文档、表格与图片 · Enter 发送，Shift + Enter 换行 · 输入 / 使用技能'}</p></div>
 }
 
 function formatSize(size: number): string {
