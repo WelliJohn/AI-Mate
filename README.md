@@ -94,8 +94,9 @@ AI Agent 工作区、Word / PPT / Excel / PDF 生成、工作流与定时任务�
 
 ---
 
-## 📣 最近更新（v1.6.5）
+## 📣 最近更新（v1.6.6）
 
+- 🪟 **修复 Windows 启动崩溃**：解决 Windows 安装包缺失 canvas 二进制时 `DOMMatrix is not defined` 导致主进程无法启动的问题，PDF 解析改为惰性加载，异常不再拖垮应用启动（1.6.6）
 - 🪟 **Windows 安装包补齐**：修复 Windows 单测的环境变量污染、Electron 懒下载与 `--import` 路径问题，v1.6.5 同时提供 Windows x64 / arm64 安装包、x64 绿色版与自动更新清单，不再只有 macOS 产物（1.6.5）
 - 🎙️ **会议纪要上线**：麦克风录音（边说边显示实时转写）或上传音频，自动完成语音识别与「简洁 / 正式」两版纪要；支持编辑、重命名、导出 Markdown，音频与纪要全部留在本机（1.6.3）
 - 🗣️ **五种语音识别服务**：阿里云百炼通义千问 ASR、火山引擎豆包语音、讯飞语音听写、OpenAI 兼容 / 自托管 Whisper、本地 sherpa-onnx 服务；Key / Secret 同样经系统密钥箱加密（1.6.3）
@@ -252,7 +253,7 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 ## 📦 下载安装
 
-**👉 [点此下载最新版 v1.6.5](https://github.com/WelliJohn/AI-Mate/releases/tag/v1.6.5)** —— 安装包约 150~240 MB，
+**👉 [点此下载最新版 v1.6.6](https://github.com/WelliJohn/AI-Mate/releases/tag/v1.6.6)** —— 安装包约 150~240 MB，
 双击即用，无需注册、无需配置服务器。也可持续从 [全部 Release](https://github.com/WelliJohn/AI-Mate/releases) 获取历史版本。
 
 > 当前构建**未使用正式代码签名**，首次打开可能被 Gatekeeper / SmartScreen 拦截；GitHub Release
@@ -260,12 +261,12 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 
 | 资产 | 适用机型 | 说明 |
 |---|---|---|
-| `AI-Mate-1.6.5-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
-| `AI-Mate-1.6.5-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
-| `AI-Mate-Setup-1.6.5-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
-| `AI-Mate-Setup-1.6.5-arm64.exe` | Windows on ARM | ARM64 安装包 |
-| `AI-Mate-Portable-1.6.5-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
-| `AI-Mate-1.6.5-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
+| `AI-Mate-1.6.6-arm64.dmg` | Apple Silicon（M 系列芯片） | 推荐，挂载后拖入「应用程序」 |
+| `AI-Mate-1.6.6-x64.dmg` | Intel 芯片 Mac | 挂载后拖入「应用程序」 |
+| `AI-Mate-Setup-1.6.6-x64.exe` | Windows 10 / 11（Intel/AMD） | NSIS 安装包，可选安装目录、创建快捷方式 |
+| `AI-Mate-Setup-1.6.6-arm64.exe` | Windows on ARM | ARM64 安装包 |
+| `AI-Mate-Portable-1.6.6-x64.exe` | Windows x64 | 免安装绿色版，解压即用 |
+| `AI-Mate-1.6.6-*.zip` | macOS 对应架构 | 免安装绿色版，供自动更新与解压即用 |
 | `latest-mac.yml` / `latest.yml` | — | 应用内更新元数据，普通用户无需下载 |
 
 > macOS 当前为 ad-hoc 签名（暂无 Apple Developer ID 公证）。首次打开如提示

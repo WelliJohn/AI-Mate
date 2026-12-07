@@ -5,6 +5,17 @@
 
 ## [Unreleased]
 
+## [1.6.6] — 2026-12-07
+
+### 修复（Fixed）
+
+- **修复 Windows 启动崩溃（`DOMMatrix is not defined`）**：pdfjs 在模块顶层构造
+  `DOMMatrix`，Windows 安装包缺少 `@napi-rs/canvas` 平台二进制时，主进程一启动即崩溃。
+  现在加载 pdf-parse 前先补齐全局 `DOMMatrix`：优先使用原生 canvas，缺失时降级为纯 JS
+  矩阵实现；同时把 pdf-parse 改为惰性加载，PDF 解析异常不再影响应用启动。
+- **重新发布 Windows 安装包**：x64 / arm64 NSIS 安装包与 x64 绿色版基于 1.6.6 重新构建，
+  自动更新清单 `latest.yml` 同步更新。
+
 ## [1.6.5] — 2026-12-06
 
 ### 修复（Fixed）

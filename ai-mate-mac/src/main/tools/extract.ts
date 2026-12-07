@@ -12,8 +12,21 @@ import path from 'node:path'
 import mammoth from 'mammoth'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
-import { PDFParse } from 'pdf-parse'
+import { ensurePdfRuntime } from './pdf-compat'
 import { getPlatformAdapter } from '../platform'
+
+type PdfParseModule = typeof import('pdf-parse')
+
+let pdfParseLoader: Promise<PdfParseModule> | null = null
+
+// 延迟加载 pdf-parse：一是避免 pdfjs 在模块顶层访问 DOMMatrix 时拖垮主进程启动，
+// 二是确保全局兜底对象先就绪，Windows 缺少 canvas 二进制时也能提取 PDF 文本。
+async function createPdfParser(data: Uint8Array) {
+  ensurePdfRuntime()
+  pdfParseLoader ??= import('pdf-parse')
+  const { PDFParse } = await pdfParseLoader
+  return new PDFParse({ data })
+}
 
 const TEXT_EXTENSIONS = new Set(['txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'jsonl', 'ndjson', 'js', 'jsx', 'ts', 'tsx', 'css', 'scss', 'less', 'html', 'htm', 'xml', 'yaml', 'yml', 'toml', 'py', 'java', 'go', 'rs', 'c', 'cpp', 'h', 'hpp', 'cs', 'php', 'rb', 'swift', 'kt', 'sql', 'sh', 'bash', 'log', 'ini', 'conf', 'env', 'vue', 'properties'])
 
@@ -65,7 +78,7 @@ export interface PdfParseResult {
 export async function extractPdfTextByPage(target: string, options: { pages?: number[]; first?: number } = {}): Promise<PdfParseResult> {
   const stat = await fs.promises.stat(target)
   if (stat.size > 100 * 1024 * 1024) throw new Error('PDF 文件超过 100MB 解析上限')
-  const parser = new PDFParse({ data: await fs.promises.readFile(target) })
+  const parser = await createPdfParser(await fs.promises.readFile(target))
   try {
     const pages = [...new Set((options.pages || []).filter((page) => Number.isInteger(page) && page >= 1).slice(0, 200))].sort((a, b) => a - b)
     const params: Record<string, unknown> = { lineEnforce: true, cellSeparator: '\t', pageJoiner: '' }
@@ -95,7 +108,7 @@ export async function extractDocumentText(target: string): Promise<string> {
   else if (extension === 'pptx') text = await extractPptx(target)
   else if (extension === 'xlsx' || extension === 'xlsm') text = await extractXlsx(target)
   else if (extension === 'pdf') {
-    const parser = new PDFParse({ data: await fs.promises.readFile(target) })
+    const parser = await createPdfParser(await fs.promises.readFile(target))
     try { text = (await parser.getText()).text }
     finally { await parser.destroy() }
   } else if (extension === 'xls') {
