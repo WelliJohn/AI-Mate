@@ -142,4 +142,21 @@ describe('ensure-release 未签名预览模式', () => {
     const patch = result.calls.find((call) => call.method === 'PATCH')
     expect(patch?.body).toEqual({ prerelease: false })
   })
+
+  it('转正时移除结构化的未签名预览提示', () => {
+    const body = [
+      '> ⚠️ **未签名预览版（未经 Apple 公证 / Windows 代码签名）**',
+      '> 首次打开可能被 Gatekeeper / SmartScreen 拦截。',
+      '> macOS 版不支持应用内自动安装。',
+      'AI Mate 1.5.3 — 直连优先的双平台本地 AI 工作台。',
+    ].join('\n')
+    const result = run(
+      {},
+      [{ id: 9, tag_name: 'v1.5.3', draft: false, prerelease: true, body }],
+    )
+    expect(result.status, result.stderr).toBe(0)
+    const patch = result.calls.find((call) => call.method === 'PATCH')
+    expect(patch?.body).toMatchObject({ prerelease: false })
+    expect(String(patch?.body?.body)).toBe('AI Mate 1.5.3 — 直连优先的双平台本地 AI 工作台。')
+  })
 })

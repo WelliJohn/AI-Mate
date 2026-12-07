@@ -1,0 +1,29 @@
+name: Normalize Release Status
+
+# 一次性维护工作流：把已发布的 v1.7.0 从预览版转为正式版，并清理说明中的预览提示。
+# 发布流程改为默认正式版后即可删除本文件（删除推送不会再触发它）。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/normalize-release-status.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  normalize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Mark v1.7.0 as official release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AIMATE_RELEASE_TAG: v1.7.0
+        run: node ai-mate-mac/scripts/ensure-release.mjs

@@ -43,9 +43,8 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       AIMATE_RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
       AIMATE_RELEASE_PLATFORM: mac
-      # 未接入 Developer ID 签名/公证前，所有 Release 一律标记为 prerelease 预览版，
-      # 并在说明中提示 Gatekeeper 与手动更新。签名就绪后删除此行即可恢复正式版发布。
-      AIMATE_UNSIGNED_PREVIEW: '1'
+      # 发布策略：所有版本默认作为正式版（prerelease=false）发布。
+      # 未签名构建的 Gatekeeper 提示由应用内「安装与帮助」引导，不再影响 Release 状态。
     steps:
       - name: Checkout
         uses: actions/checkout@v4

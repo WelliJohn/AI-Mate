@@ -75,7 +75,7 @@ cd ai-mate-server && mvn test
 ## 6. 交付物
 
 - macOS 安装包：`ai-mate-mac/release/AI-Mate-1.7.0-arm64.dmg` / `-x64.dmg` 与同名 `.zip`
-  （当前为 ad-hoc 签名预览版：应用内只检查更新并引导手动下载，退出时不会自动安装；正式分发建议 Developer ID 签名 + 公证）。
+  （当前为 ad-hoc 签名正式版（未公证）：应用内只检查更新并引导手动下载，退出时不会自动安装；正式分发建议 Developer ID 签名 + 公证）。
   `resources/vision-ocr` 为 arm64 + x86_64 通用二进制（最低 macOS 13），两个架构均支持本机 OCR。
 - Windows 安装包：`AI-Mate-Setup-1.7.0-x64.exe`（NSIS）、`AI-Mate-Portable-1.7.0-x64.exe`
   （绿色版）、Windows on ARM 的 `-arm64.exe`；更新清单 `latest.yml`。

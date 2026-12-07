@@ -290,7 +290,7 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 点击「检查更新」，更新源即上方 GitHub Releases，全程不经过任何后台服务器。
 
 - **已签名构建**（后续接入 Apple Developer ID / Windows 代码签名）：发现新版本后可一键下载并在重启后安装。
-- **未签名 / ad-hoc 预览版（当前默认）**：macOS 无法通过 Squirrel 的签名校验完成应用内安装，
+- **未签名 / ad-hoc 构建（当前默认）**：macOS 无法通过 Squirrel 的签名校验完成应用内安装，
   应用只检查版本并显示更新说明，点击「打开发布页下载」手动下载 DMG 覆盖安装；
   退出应用时也不会尝试自动安装。Windows NSIS 安装版仍可应用内更新，但会持续出现 SmartScreen 提示。
 - **Windows 绿色版（Portable）**：不支持应用内自动更新，请从 Releases 下载新版安装包覆盖当前目录。

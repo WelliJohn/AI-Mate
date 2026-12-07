@@ -10,9 +10,8 @@
  *   3. 若只有 draft，把第一个 draft 转正（draft=false），并删除其余重复 draft；
  *   4. 一个都没有则创建正式 release。
  *
- * 未签名预览模式：设置 AIMATE_UNSIGNED_PREVIEW=1 时，Release 标记为 prerelease=true，
- * 并在说明顶部追加未签名/手动更新风险提示。未签名构建不能作为稳定正式版分发，
- * 该开关在接入正式代码签名（Developer ID / Authenticode）前应保持开启。
+ * 默认发布口径为正式版（prerelease=false）。保留 AIMATE_UNSIGNED_PREVIEW=1 作为显式
+ * 预览开关，仅在确实需要预览分发时设置；转回正式版时会同步清理历史预览提示。
  *
  * 仅在 GitHub Actions（tag push）中由工作流调用，依赖内置 GITHUB_TOKEN（contents:write）。
  * 使用 Node 内置 fetch（Node 18+），不依赖 curl，跨 macOS/Windows 一致。
@@ -43,6 +42,13 @@ async function request(method, path, body) {
     throw new Error(`${method} ${path} -> HTTP ${response.status}: ${text.slice(0, 300)}`)
   }
   return data
+}
+
+/** 去掉历史预览版 Release 顶部的风险提示，仅保留正式版说明。 */
+function stripPreviewNotice(body) {
+  return body
+    .replace(/^> ⚠️ \*\*未签名预览版[^\n]*\n(?:> [^\n]*\n)*\n?/, '')
+    .trim()
 }
 
 async function main() {
@@ -85,18 +91,30 @@ async function main() {
     // 已存在正式 release：默认直接复用；预览模式下若 prerelease 标记或说明缺失则幂等校正，
     // 便于对已经发出去的正式 Release 补标为预览版，避免同一 tag 反复重建。
     const hasPreviewNotice = (published.body || '').includes('未签名预览版')
-    if (unsignedPreview && (published.prerelease !== true || !hasPreviewNotice)) {
-      const patched = await request('PATCH', `/releases/${published.id}`, {
-        prerelease: true,
-        body: hasPreviewNotice ? published.body : `${previewNotice}${published.body || defaultBody}`,
-      })
-      console.log(`已把 release id=${published.id} 校正为未签名预览版（prerelease=${patched.prerelease}）。`)
-    } else if (!unsignedPreview && published.prerelease === true) {
-      // 签名构建复跑同一 tag 时允许把预览标记转正。
-      await request('PATCH', `/releases/${published.id}`, { prerelease: false })
-      console.log(`已把 release id=${published.id} 由预览版转正（prerelease=false）。`)
+    if (unsignedPreview) {
+      if (published.prerelease !== true || !hasPreviewNotice) {
+        const patched = await request('PATCH', `/releases/${published.id}`, {
+          prerelease: true,
+          body: hasPreviewNotice ? published.body : `${previewNotice}${published.body || defaultBody}`,
+        })
+        console.log(`已把 release id=${published.id} 校正为未签名预览版（prerelease=${patched.prerelease}）。`)
+      } else {
+        console.log(`已存在预览版 release id=${published.id}（tag=${tag}），直接复用。`)
+      }
     } else {
-      console.log(`已存在正式 release id=${published.id}（tag=${tag}），直接复用。`)
+      // 正式版口径：不仅要把 prerelease 转正，还要清掉历史预览提示，避免同一 Release
+      // 同时出现「正式版」标记和「未签名预览版」说明。
+      const cleanedBody = stripPreviewNotice(published.body || '')
+      const needsBodyFix = cleanedBody !== (published.body || '')
+      if (published.prerelease === true || needsBodyFix) {
+        await request('PATCH', `/releases/${published.id}`, {
+          prerelease: false,
+          ...(needsBodyFix ? { body: cleanedBody || defaultBody } : {}),
+        })
+        console.log(`已把 release id=${published.id} 转为正式版（prerelease=false）${needsBodyFix ? '并移除预览提示' : ''}。`)
+      } else {
+        console.log(`已存在正式 release id=${published.id}（tag=${tag}），直接复用。`)
+      }
     }
     return
   }
