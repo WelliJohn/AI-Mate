@@ -159,4 +159,17 @@ describe('ensure-release 未签名预览模式', () => {
     expect(patch?.body).toMatchObject({ prerelease: false })
     expect(String(patch?.body?.body)).toBe('AI Mate 1.5.3 — 直连优先的双平台本地 AI 工作台。')
   })
+
+  it('转正最新预览版时恢复 Latest 标记', () => {
+    const result = run(
+      {},
+      [
+        { id: 10, tag_name: 'v1.5.3', draft: false, prerelease: true, body: 'AI Mate 1.5.3', created_at: '2026-12-07T13:58:39Z' },
+        { id: 11, tag_name: 'v1.6.6', draft: false, prerelease: false, body: 'AI Mate 1.6.6', created_at: '2026-12-07T12:55:28Z' },
+      ],
+    )
+    expect(result.status, result.stderr).toBe(0)
+    const patch = result.calls.find((call) => call.method === 'PATCH')
+    expect(patch?.body).toMatchObject({ prerelease: false, make_latest: 'true' })
+  })
 })
