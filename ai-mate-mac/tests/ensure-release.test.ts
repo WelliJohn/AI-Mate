@@ -172,4 +172,17 @@ describe('ensure-release 未签名预览模式', () => {
     const patch = result.calls.find((call) => call.method === 'PATCH')
     expect(patch?.body).toMatchObject({ prerelease: false, make_latest: 'true' })
   })
+
+  it('已正式但未获得 Latest 的最新版本会幂等补设', () => {
+    const result = run(
+      {},
+      [
+        { id: 12, tag_name: 'v1.5.3', draft: false, prerelease: false, body: 'AI Mate 1.5.3', created_at: '2026-12-07T13:58:39Z' },
+        { id: 13, tag_name: 'v1.6.6', draft: false, prerelease: false, body: 'AI Mate 1.6.6', created_at: '2026-12-07T12:55:28Z' },
+      ],
+    )
+    expect(result.status, result.stderr).toBe(0)
+    const patch = result.calls.find((call) => call.method === 'PATCH')
+    expect(patch?.body).toMatchObject({ prerelease: false, make_latest: 'true' })
+  })
 })

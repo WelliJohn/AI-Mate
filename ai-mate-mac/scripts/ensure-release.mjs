@@ -106,19 +106,20 @@ async function main() {
       // 同时出现「正式版」标记和「未签名预览版」说明。
       const cleanedBody = stripPreviewNotice(published.body || '')
       const needsBodyFix = cleanedBody !== (published.body || '')
-      if (published.prerelease === true || needsBodyFix) {
-        // 预览版创建时无法成为 Latest；转正时若它仍是最新版本，一并恢复 Latest 标记。
-        const publishedAt = Date.parse(published.created_at || '')
-        const newestOther = Math.max(0, ...releases
-          .filter((release) => !release.draft && release.id !== published.id)
-          .map((release) => Date.parse(release.created_at || '') || 0))
-        const makeLatest = Number.isFinite(publishedAt) && publishedAt >= newestOther
+      // 预览版创建时无法成为 Latest；若当前版本仍是最新版本，转正时一并恢复 Latest。
+      // 已转正但未获得 Latest 的历史 Release 也会在这里幂等补齐。
+      const publishedAt = Date.parse(published.created_at || '')
+      const newestOther = Math.max(0, ...releases
+        .filter((release) => !release.draft && release.id !== published.id)
+        .map((release) => Date.parse(release.created_at || '') || 0))
+      const makeLatest = Number.isFinite(publishedAt) && publishedAt >= newestOther
+      if (published.prerelease === true || needsBodyFix || makeLatest) {
         await request('PATCH', `/releases/${published.id}`, {
           prerelease: false,
           ...(makeLatest ? { make_latest: 'true' } : {}),
           ...(needsBodyFix ? { body: cleanedBody || defaultBody } : {}),
         })
-        console.log(`已把 release id=${published.id} 转为正式版（prerelease=false）${makeLatest ? '并设为 Latest' : ''}${needsBodyFix ? '，移除预览提示' : ''}。`)
+        console.log(`已把 release id=${published.id} 校正为正式版${makeLatest ? '并设为 Latest' : ''}${needsBodyFix ? '，移除预览提示' : ''}。`)
       } else {
         console.log(`已存在正式 release id=${published.id}（tag=${tag}），直接复用。`)
       }
