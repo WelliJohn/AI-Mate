@@ -37,6 +37,6 @@ fi
 
 echo
 echo "==> 启动客户端（开发模式）"
-echo "    cd ai-mate-mac && npm ci && npm run dev"
+echo "    cd ai-mate-desktop && npm ci && npm run dev"
 echo "    首次打开后进入「设置 → 模型服务」，选择「本地 Ollama」或任一云端模板，"
 echo "    填好 API Key 与模型名并测试连接，无需部署任何后台即可使用。"

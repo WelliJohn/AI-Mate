@@ -107,7 +107,7 @@ reasoning 解析）。改造不重写它，只替换「`ProviderSettings` 从哪
 ## 9. 验证
 
 ```bash
-cd ai-mate-mac
+cd ai-mate-desktop
 npm run test                 # 含 provider-store 与直连链路（本地 mock OpenAI 服务）测试
 npm run smoke                # Electron 真机冒烟：无登录门、bootstrap 返回 providers、app-shell 渲染
 ```

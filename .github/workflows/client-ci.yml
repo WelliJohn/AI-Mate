@@ -4,16 +4,16 @@ on:
   push:
     branches: [main]
     paths:
-      - 'ai-mate-mac/**'
+      - 'ai-mate-desktop/**'
       - '.github/workflows/client-ci.yml'
   pull_request:
     paths:
-      - 'ai-mate-mac/**'
+      - 'ai-mate-desktop/**'
       - '.github/workflows/client-ci.yml'
 
 defaults:
   run:
-    working-directory: ai-mate-mac
+    working-directory: ai-mate-desktop
 
 concurrency:
   group: client-ci-${{ github.ref }}
@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: ai-mate-mac/package-lock.json
+          cache-dependency-path: ai-mate-desktop/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -61,7 +61,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: ai-mate-mac/package-lock.json
+          cache-dependency-path: ai-mate-desktop/package-lock.json
 
       - name: Install dependencies
         run: npm ci

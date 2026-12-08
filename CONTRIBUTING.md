@@ -40,7 +40,7 @@ Shell / YAML 使用 `#` 注释形式，HTML 使用 `<!-- -->` 形式，内容与
 
 ```bash
 # 客户端
-cd ai-mate-mac
+cd ai-mate-desktop
 npm ci
 npm run check      # lint + 类型检查 + 单元测试 + 构建，提交前必须通过
 
@@ -52,7 +52,7 @@ mvn test
 ## 仓库结构
 
 ```
-ai-mate-mac/        # macOS Electron 客户端（React + TypeScript）
+ai-mate-desktop/        # macOS Electron 客户端（React + TypeScript）
   src/main/providers/   # 模型服务注册表（直连/网关双模式核心）
   src/shared/           # 主进程与渲染层共享类型
   src/renderer/         # 渲染层 UI

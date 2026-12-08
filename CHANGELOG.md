@@ -7,6 +7,8 @@
 
 ### 变更（Changed）
 
+- **客户端目录更名**：`ai-mate-mac/` 重命名为 `ai-mate-desktop/`，与 macOS + Windows
+  跨平台定位一致；同步更新 CI/发布工作流、文档与脚本中的全部路径引用（包名 `ai-mate` 不变）。
 - **Release 默认正式版**：发布工作流不再把构建标记为 `prerelease`，所有版本默认按正式版
   发布；历史预览版 Release 会在下次发布流程中自动转正并清理预览提示。
 
@@ -359,7 +361,7 @@
 
 ## [1.1.3] — 2026
 
-macOS 与 Windows 同源客户端（同一套 `ai-mate-mac` 源码构建）的权限、文件页与凭证识别修复版本。
+macOS 与 Windows 同源客户端（同一套 `ai-mate-desktop` 源码构建）的权限、文件页与凭证识别修复版本。
 
 ### 修复（Fixed）
 
@@ -419,7 +421,7 @@ macOS 与 Windows 同源客户端（同一套 `ai-mate-mac` 源码构建）的�
 
 ### 新增（Added）
 
-- **七家主流模型提供商直连模板**：macOS 与 Windows 客户端（同一套 `ai-mate-mac` 源码）统一新增
+- **七家主流模型提供商直连模板**：macOS 与 Windows 客户端（同一套 `ai-mate-desktop` 源码）统一新增
   腾讯云（混元 TokenHub）、Kimi（月之暗面）、智谱 AI（BigModel / GLM）、MiniMax、百度智能云（千帆）、
   华为云（MaaS 盘古）、小米 MiMo 七套预置 Provider 模板；Base URL、鉴权方式与默认模型名均按各厂商
   官方 OpenAI 兼容文档逐条核对（2026-11）。用户只需选择模板、粘贴自己的 API Key 即可开始对话，

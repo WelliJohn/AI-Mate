@@ -30,7 +30,7 @@ concurrency:
 
 defaults:
   run:
-    working-directory: ai-mate-mac
+    working-directory: ai-mate-desktop
 
 jobs:
   release-windows:
@@ -69,7 +69,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: ai-mate-mac/package-lock.json
+          cache-dependency-path: ai-mate-desktop/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -168,8 +168,8 @@ jobs:
         with:
           name: ai-mate-windows-installer
           path: |
-            ai-mate-mac/release/*.exe
-            ai-mate-mac/release/latest.yml
+            ai-mate-desktop/release/*.exe
+            ai-mate-desktop/release/latest.yml
           if-no-files-found: error
 
       - name: Report failure to status branch

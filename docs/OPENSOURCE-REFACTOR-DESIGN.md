@@ -16,8 +16,8 @@
 | `ai-mate-gateway`（Vue3 配置台 SPA） | 仅 admin 登录，复用 Server `/login` 与 `/gateway/admin/**` | **移除**（改为 LiteLLM 声明式 YAML，不再需要 Web 控制台） |
 | `ai-mate-knowledge-base`（Java+Python+Qdrant+MySQL） | 服务端 RAG，重依赖 | **移除**（用户明确不要知识库） |
 | `ai-mate-pc`（Vue3 Web 工作台） | 全站 JWT 路由守卫，强登录 | **移除**（聚焦 Electron 客户端） |
-| `ai-mate-mac`（Electron，React 19，v5.6.0） | 模型链路被 `assertAiMateSession`/`assertAiMateGatewayProvider` 锁死为单一网关；登录页/账户中心/云文档/会议/云更新齐全；离线引擎完整但**无 UI 接线** | **主战场，深度重构** |
-| `ai-mate-windows`（v4.6.0，落后 mac 一个大版本） | 同源分叉，缺会议/会话守卫/更新体系等 20 个文件 | 本次以 mac 交付为准；Windows 能力已并入 `ai-mate-mac`（`dist:win`），该目录已删除 |
+| `ai-mate-desktop`（Electron，React 19，v5.6.0） | 模型链路被 `assertAiMateSession`/`assertAiMateGatewayProvider` 锁死为单一网关；登录页/账户中心/云文档/会议/云更新齐全；离线引擎完整但**无 UI 接线** | **主战场，深度重构** |
+| `ai-mate-windows`（v4.6.0，落后 mac 一个大版本） | 同源分叉，缺会议/会话守卫/更新体系等 20 个文件 | 本次以 mac 交付为准；Windows 能力已并入 `ai-mate-desktop`（`dist:win`），该目录已删除 |
 | 客户端 `sessions.json`（本地 store.ts） | 聊天会话/消息**本来就本地持久化**于 userData | 保留，删后台不丢历史 |
 | 客户端 `src/main/offline/*`（11 文件） | Ollama 专项：探测/拉取/四档降级/本地 RAG/向量库/调度 | **拆解**：RAG/向量/BM25/切片删除；Ollama 并入通用 Provider；降级/装配由 Provider 注册表取代 |
 
@@ -118,7 +118,7 @@ interface ModelProfile {
 
 ---
 
-## 4. 客户端改造清单（ai-mate-mac）
+## 4. 客户端改造清单（ai-mate-desktop）
 
 ### 4.1 主进程：拆除登录与云端锁定
 | 文件 | 动作 |
@@ -174,7 +174,7 @@ interface ModelProfile {
 
 ```
 01-community-core/
-├── ai-mate-mac/             # Electron 客户端（主战场，本次交付 Mac 安装包）
+├── ai-mate-desktop/             # Electron 客户端（主战场，本次交付 Mac 安装包）
 ├── ai-mate-server/          # 瘦身后的纯模型代理网关（无登录/无 DB，可选部署）
 ├── deploy/gateway/          # 网关单容器 compose + .env.example
 ├── docs/                    # 架构、构建、Provider 配置、网关部署

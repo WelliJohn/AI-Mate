@@ -17,6 +17,6 @@ echo "==> [1/2] 模型网关 ai-mate-server 单元测试"
 (cd ai-mate-server && mvn -o test 2>/dev/null || mvn test)
 
 echo "==> [2/2] macOS 客户端单元测试（Provider 注册表 / 直连链路 / Agent / 工具）"
-(cd ai-mate-mac && npm run test)
+(cd ai-mate-desktop && npm run test)
 
 echo "==> 自检完成"

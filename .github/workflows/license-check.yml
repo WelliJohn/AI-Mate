@@ -11,14 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ai-mate-mac
+        working-directory: ai-mate-desktop
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: ai-mate-mac/package-lock.json
+          cache-dependency-path: ai-mate-desktop/package-lock.json
       - run: npm ci
       # jszip 为 (MIT OR GPL-3.0) 双许可，项目明确选择 MIT 分支，故在此白名单豁免；
       # 其余任何 GPL/AGPL/LGPL/SSPL 许可都会使检查失败。

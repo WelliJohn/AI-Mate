@@ -8,7 +8,7 @@
 
 | 模块 | 形态 | 是否需要后端 |
 |---|---|---|
-| `ai-mate-mac` | 跨平台 Electron 客户端（React 19 + Electron 45，macOS / Windows） | 否，可独立运行 |
+| `ai-mate-desktop` | 跨平台 Electron 客户端（React 19 + Electron 45，macOS / Windows） | 否，可独立运行 |
 | `ai-mate-server` | 无状态 OpenAI 兼容模型网关（Spring Boot，无 DB/Redis/登录） | 可选 |
 | `deploy/gateway` | 网关单容器 Docker Compose | 可选 |
 
@@ -60,10 +60,10 @@
 
 ```bash
 # 客户端：lint + 类型检查 + 单元测试（按平台守卫跳过少量用例）+ 双平台构建
-cd ai-mate-mac && npm ci && npm run check
+cd ai-mate-desktop && npm ci && npm run check
 
 # 冒烟自检（electron . --smoke-test）与升级包 SHA-512 清单校验
-cd ai-mate-mac && npm run smoke && npm run release:verify
+cd ai-mate-desktop && npm run smoke && npm run release:verify
 
 # 可选网关：10 个测试（转发/SSE/鉴权/CORS/health），无需数据库
 cd ai-mate-server && mvn test
@@ -74,7 +74,7 @@ cd ai-mate-server && mvn test
 
 ## 6. 交付物
 
-- macOS 安装包：`ai-mate-mac/release/AI-Mate-1.7.0-arm64.dmg` / `-x64.dmg` 与同名 `.zip`
+- macOS 安装包：`ai-mate-desktop/release/AI-Mate-1.7.0-arm64.dmg` / `-x64.dmg` 与同名 `.zip`
   （当前为 ad-hoc 签名正式版（未公证）：应用内只检查更新并引导手动下载，退出时不会自动安装；正式分发建议 Developer ID 签名 + 公证）。
   `resources/vision-ocr` 为 arm64 + x86_64 通用二进制（最低 macOS 13），两个架构均支持本机 OCR。
 - Windows 安装包：`AI-Mate-Setup-1.7.0-x64.exe`（NSIS）、`AI-Mate-Portable-1.7.0-x64.exe`

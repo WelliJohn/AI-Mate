@@ -9,9 +9,9 @@ coverage/
 *.tsbuildinfo
 
 # 客户端根目录的历史 TS 编译残留（真实源码在 src/，产物在 out/）
-ai-mate-mac/*.js
-ai-mate-mac/*.d.ts
-ai-mate-mac/*.js.map
+ai-mate-desktop/*.js
+ai-mate-desktop/*.d.ts
+ai-mate-desktop/*.js.map
 
 # ===== Electron builder 产物 =====
 *.blockmap

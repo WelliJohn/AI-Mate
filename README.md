@@ -12,10 +12,10 @@
 <br/>
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-7c3aed?style=for-the-badge&logo=apache)](./LICENSE-APACHE)
-[![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Intel-000000?style=for-the-badge&logo=apple)](./ai-mate-mac)
-[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=for-the-badge&logo=windows95)](./ai-mate-mac)
+[![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Intel-000000?style=for-the-badge&logo=apple)](./ai-mate-desktop)
+[![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=for-the-badge&logo=windows95)](./ai-mate-desktop)
 [![Node](https://img.shields.io/badge/Node-%E2%89%A522.12-339933?style=for-the-badge&logo=nodedotjs)](https://nodejs.org)
-[![Electron](https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge&logo=electron)](./ai-mate-mac)
+[![Electron](https://img.shields.io/badge/Electron-45-47848F?style=for-the-badge&logo=electron)](./ai-mate-desktop)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-22c55e?style=for-the-badge)](./CONTRIBUTING.md)
 
 [![Latest Release](https://img.shields.io/github/v/release/WelliJohn/AI-Mate?style=for-the-badge&label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=7c3aed&include_prereleases)](https://github.com/WelliJohn/AI-Mate/releases)
@@ -335,7 +335,7 @@ MiniMax、百度智能云（千帆）、华为云（MaaS）、小米 MiMo、本�
 ### 方式二：从源码构建
 
 ```bash
-cd ai-mate-mac
+cd ai-mate-desktop
 npm ci
 npm run check     # lint + 类型检查 + 单元/集成测试 + 构建
 npm run dist      # macOS：产出 release/ 下 arm64 与 x64 的 .dmg / .zip 及 latest-mac.yml
@@ -367,7 +367,7 @@ curl http://127.0.0.1:8080/health      # {"status":"UP"}
 
 ```
 01-community-core/
-├── ai-mate-mac/        # 跨平台 Electron 客户端（React 19 + Electron 45 + TypeScript）
+├── ai-mate-desktop/        # 跨平台 Electron 客户端（React 19 + Electron 45 + TypeScript）
 │   ├── src/main/providers/   # 模型服务注册表：直连/网关双模式核心
 │   └── src/main/platform/    # 平台抽象层：macOS / Windows / Linux 差异收敛
 ├── ai-mate-server/     # 可选：无状态模型网关（Spring Boot，纯转发，无 DB/登录）

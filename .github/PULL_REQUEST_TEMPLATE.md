@@ -14,7 +14,7 @@
 
 ## 自查清单
 
-- [ ] 客户端 `cd ai-mate-mac && npm run check`（lint + 类型检查 + 测试 + 构建）通过
+- [ ] 客户端 `cd ai-mate-desktop && npm run check`（lint + 类型检查 + 测试 + 构建）通过
 - [ ] 如涉及网关，`cd ai-mate-server && mvn test` 通过
 - [ ] 新增 / 修改的源码文件包含统一版权头部（见 CONTRIBUTING.md）
 - [ ] 未引入 GPL / AGPL / SSPL 等强 Copyleft 依赖，新增依赖已说明许可证

@@ -12,10 +12,10 @@
 | Docker + Compose v2 | 24+ | 可选：网关容器化部署 |
 | Ollama | 任意近期版本 | 可选：本地模型（免 API Key） |
 
-## 2. macOS Electron 客户端（ai-mate-mac）
+## 2. macOS Electron 客户端（ai-mate-desktop）
 
 ```bash
-cd ai-mate-mac
+cd ai-mate-desktop
 npm ci
 npm run check       # lint + typecheck + 单元测试 + 构建（推荐的全量自检）
 npm run pack        # 仅打包目录，快速验证

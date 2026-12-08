@@ -13,7 +13,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PY_VERSION="${PY_VERSION:-3.11.9}"
 
-for client in ai-mate-mac; do
+for client in ai-mate-desktop; do
   target="$ROOT/$client/resources/python"
   if [ -d "$target/bin" ] || [ -d "$target/Scripts" ]; then
     echo "[skip] $client 嵌入式 Python 已存在：$target"
